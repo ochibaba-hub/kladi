@@ -1,0 +1,469 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    // Verbatim pattern from firebase-blueprint.json: ^[a-zA-Z0-9_\-]+$ (1..128)
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHex(c) {
+      return c is string && c.size() == 7 && c.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isNumRange(v, minV, maxV) {
+      return (v is int || v is float) && v >= minV && v <= maxV;
+    }
+
+    function isUnitSigned(v) {
+      return isNumRange(v, -1, 1);
+    }
+
+    function isUnit(v) {
+      return isNumRange(v, 0, 1);
+    }
+
+    // Master Gate: verify parent user profile exists and belongs to the signed-in owner
+    function hasParentProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    // Referential integrity for optional activeOutfitId on SavedAvatar
+    function hasValidOutfitRef(userId, data) {
+      return !('activeOutfitId' in data)
+        || data.activeOutfitId == null
+        || exists(/databases/$(database)/documents/users/$(userId)/outfits/$(data.activeOutfitId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Pillar 2: Strict Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data is map
+        && data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFace(f) {
+      return f is map
+        && f.keys().hasAll([
+          'headWidth', 'headHeight', 'faceLength', 'foreheadSize', 'foreheadWidth',
+          'jawWidth', 'jawDefinition', 'chinWidth', 'chinLength', 'cheekboneHeight', 'cheekFullness'
+        ])
+        && f.keys().hasOnly([
+          'headWidth', 'headHeight', 'faceLength', 'foreheadSize', 'foreheadWidth',
+          'jawWidth', 'jawDefinition', 'chinWidth', 'chinLength', 'cheekboneHeight', 'cheekFullness'
+        ])
+        && isUnitSigned(f.headWidth)
+        && isUnitSigned(f.headHeight)
+        && isUnitSigned(f.faceLength)
+        && isUnitSigned(f.foreheadSize)
+        && isUnitSigned(f.foreheadWidth)
+        && isUnitSigned(f.jawWidth)
+        && isUnitSigned(f.jawDefinition)
+        && isUnitSigned(f.chinWidth)
+        && isUnitSigned(f.chinLength)
+        && isUnitSigned(f.cheekboneHeight)
+        && isUnitSigned(f.cheekFullness);
+    }
+
+    function isValidEyes(e) {
+      return e is map
+        && e.keys().hasAll(['size', 'spacing', 'shape', 'depth', 'angle', 'colorHex', 'lashIntensity'])
+        && e.keys().hasOnly(['size', 'spacing', 'shape', 'depth', 'angle', 'colorHex', 'lashIntensity'])
+        && isUnitSigned(e.size)
+        && isUnitSigned(e.spacing)
+        && isUnitSigned(e.shape)
+        && isUnitSigned(e.depth)
+        && isUnitSigned(e.angle)
+        && isValidHex(e.colorHex)
+        && isUnit(e.lashIntensity);
+    }
+
+    function isValidBrows(b) {
+      return b is map
+        && b.keys().hasAll(['thickness', 'position', 'shape', 'colorHex'])
+        && b.keys().hasOnly(['thickness', 'position', 'shape', 'colorHex'])
+        && isUnitSigned(b.thickness)
+        && isUnitSigned(b.position)
+        && isUnitSigned(b.shape)
+        && isValidHex(b.colorHex);
+    }
+
+    function isValidNose(n) {
+      return n is map
+        && n.keys().hasAll(['width', 'length', 'bridge', 'tip', 'nostrilWidth'])
+        && n.keys().hasOnly(['width', 'length', 'bridge', 'tip', 'nostrilWidth'])
+        && isUnitSigned(n.width)
+        && isUnitSigned(n.length)
+        && isUnitSigned(n.bridge)
+        && isUnitSigned(n.tip)
+        && isUnitSigned(n.nostrilWidth);
+    }
+
+    function isValidMouth(m) {
+      return m is map
+        && m.keys().hasAll(['lipFullness', 'upperLipShape', 'lowerLipShape', 'width', 'position', 'colorHex'])
+        && m.keys().hasOnly(['lipFullness', 'upperLipShape', 'lowerLipShape', 'width', 'position', 'colorHex'])
+        && isUnitSigned(m.lipFullness)
+        && isUnitSigned(m.upperLipShape)
+        && isUnitSigned(m.lowerLipShape)
+        && isUnitSigned(m.width)
+        && isUnitSigned(m.position)
+        && isValidHex(m.colorHex);
+    }
+
+    function isValidSkin(s) {
+      return s is map
+        && s.keys().hasAll([
+          'colorHex', 'undertone', 'texture', 'freckles', 'facialMark',
+          'blush', 'ageLines', 'eyeshadowColor', 'eyeshadowIntensity', 'eyeliner', 'lipstickIntensity'
+        ])
+        && s.keys().hasOnly([
+          'colorHex', 'undertone', 'texture', 'freckles', 'facialMark',
+          'blush', 'ageLines', 'eyeshadowColor', 'eyeshadowIntensity', 'eyeliner', 'lipstickIntensity'
+        ])
+        && isValidHex(s.colorHex)
+        && s.undertone is string && s.undertone.size() <= 16
+        && s.undertone in ['warm', 'neutral', 'cool', 'olive']
+        && isUnit(s.texture)
+        && isUnit(s.freckles)
+        && s.facialMark is string && s.facialMark.size() <= 32
+        && s.facialMark in ['none', 'beauty_mark_left', 'beauty_mark_right', 'chin_mole', 'brow_scar']
+        && isUnit(s.blush)
+        && isUnit(s.ageLines)
+        && isValidHex(s.eyeshadowColor)
+        && isUnit(s.eyeshadowIntensity)
+        && isUnit(s.eyeliner)
+        && isUnit(s.lipstickIntensity);
+    }
+
+    function isValidHair(h) {
+      return h is map
+        && h.keys().hasAll(['style', 'length', 'volume', 'hairline', 'texture', 'colorHex'])
+        && h.keys().hasOnly(['style', 'length', 'volume', 'hairline', 'texture', 'colorHex'])
+        && h.style is string && h.style.size() <= 32
+        && h.style in [
+          'taper_locs', 'afro_short', 'afro_full', 'box_braids', 'buzz_fade',
+          'curly_shag', 'wavy_bob', 'long_straight', 'long_wavy', 'sleek_bun', 'side_part', 'bald'
+        ]
+        && isNumRange(h.length, 0.5, 1.6)
+        && isNumRange(h.volume, 0.5, 1.5)
+        && isUnitSigned(h.hairline)
+        && h.texture is string && h.texture.size() <= 16
+        && h.texture in ['straight', 'wavy', 'curly', 'coily']
+        && isValidHex(h.colorHex);
+    }
+
+    function isValidBeard(bd) {
+      return bd is map
+        && bd.keys().hasAll(['beardStyle', 'mustacheStyle', 'sideburns', 'colorHex'])
+        && bd.keys().hasOnly(['beardStyle', 'mustacheStyle', 'sideburns', 'colorHex'])
+        && bd.beardStyle is string && bd.beardStyle.size() <= 24
+        && bd.beardStyle in ['none', 'stubble', 'goatee', 'short_beard', 'full_beard']
+        && bd.mustacheStyle is string && bd.mustacheStyle.size() <= 24
+        && bd.mustacheStyle in ['none', 'classic', 'thin', 'handlebar']
+        && bd.sideburns is string && bd.sideburns.size() <= 16
+        && bd.sideburns in ['none', 'short', 'medium', 'long']
+        && isValidHex(bd.colorHex);
+    }
+
+    function isValidBody(bo) {
+      return bo is map
+        && bo.keys().hasAll([
+          'presentation', 'height', 'build', 'shoulders', 'torsoLength',
+          'chest', 'waist', 'hips', 'armLength', 'legLength', 'muscle'
+        ])
+        && bo.keys().hasOnly([
+          'presentation', 'height', 'build', 'shoulders', 'torsoLength',
+          'chest', 'waist', 'hips', 'armLength', 'legLength', 'muscle'
+        ])
+        && bo.presentation is string && bo.presentation.size() <= 16
+        && bo.presentation in ['masculine', 'feminine', 'androgynous']
+        && isNumRange(bo.height, 0.80, 1.20)
+        && isUnitSigned(bo.build)
+        && isUnitSigned(bo.shoulders)
+        && isUnitSigned(bo.torsoLength)
+        && isUnitSigned(bo.chest)
+        && isUnitSigned(bo.waist)
+        && isUnitSigned(bo.hips)
+        && isUnitSigned(bo.armLength)
+        && isUnitSigned(bo.legLength)
+        && isUnit(bo.muscle);
+    }
+
+    function isValidIdentity(identity) {
+      return identity is map
+        && identity.keys().hasAll(['face', 'eyes', 'brows', 'nose', 'mouth', 'skin', 'hair', 'beard', 'body'])
+        && identity.keys().hasOnly(['face', 'eyes', 'brows', 'nose', 'mouth', 'skin', 'hair', 'beard', 'body'])
+        && isValidFace(identity.face)
+        && isValidEyes(identity.eyes)
+        && isValidBrows(identity.brows)
+        && isValidNose(identity.nose)
+        && isValidMouth(identity.mouth)
+        && isValidSkin(identity.skin)
+        && isValidHair(identity.hair)
+        && isValidBeard(identity.beard)
+        && isValidBody(identity.body);
+    }
+
+    function isValidOutfitMap(o) {
+      return o is map
+        && o.keys().hasAll([
+          'innerTop', 'innerTopColor', 'outerwear', 'outerwearColor', 'outerwearSecondaryColor',
+          'bottom', 'bottomColor', 'dress', 'dressColor', 'shoes', 'shoeColor', 'shoeAccentColor',
+          'glasses', 'glassesColor', 'watch', 'watchColor', 'necklace', 'earrings', 'bracelet',
+          'headwear', 'headwearColor', 'bag', 'bagColor', 'tattoo'
+        ])
+        && o.keys().hasOnly([
+          'innerTop', 'innerTopColor', 'outerwear', 'outerwearColor', 'outerwearSecondaryColor',
+          'bottom', 'bottomColor', 'dress', 'dressColor', 'shoes', 'shoeColor', 'shoeAccentColor',
+          'glasses', 'glassesColor', 'watch', 'watchColor', 'necklace', 'earrings', 'bracelet',
+          'headwear', 'headwearColor', 'bag', 'bagColor', 'tattoo'
+        ])
+        && o.innerTop is string && o.innerTop.size() <= 24 && o.innerTop in ['tee', 'shirt', 'sweater', 'sport_top', 'none']
+        && isValidHex(o.innerTopColor)
+        && o.outerwear is string && o.outerwear.size() <= 24 && o.outerwear in ['none', 'varsity', 'hoodie', 'jacket', 'puffer', 'blazer', 'zip_track']
+        && isValidHex(o.outerwearColor)
+        && isValidHex(o.outerwearSecondaryColor)
+        && o.bottom is string && o.bottom.size() <= 24 && o.bottom in ['cargo', 'jeans', 'trousers', 'joggers', 'shorts', 'sport_shorts', 'skirt']
+        && isValidHex(o.bottomColor)
+        && o.dress is string && o.dress.size() <= 24 && o.dress in ['none', 'midi_dress']
+        && isValidHex(o.dressColor)
+        && o.shoes is string && o.shoes.size() <= 24 && o.shoes in ['sneakers', 'boots', 'loafers', 'sandals', 'slides']
+        && isValidHex(o.shoeColor)
+        && isValidHex(o.shoeAccentColor)
+        && o.glasses is string && o.glasses.size() <= 24 && o.glasses in ['none', 'round', 'rectangular', 'sunglasses']
+        && isValidHex(o.glassesColor)
+        && o.watch is string && o.watch.size() <= 24 && o.watch in ['none', 'classic', 'metal']
+        && isValidHex(o.watchColor)
+        && o.necklace is string && o.necklace.size() <= 24 && o.necklace in ['none', 'pendant', 'chain', 'pearls']
+        && o.earrings is string && o.earrings.size() <= 24 && o.earrings in ['none', 'studs', 'hoops']
+        && o.bracelet is string && o.bracelet.size() <= 24 && o.bracelet in ['none', 'cuff', 'beaded']
+        && o.headwear is string && o.headwear.size() <= 24 && o.headwear in ['none', 'cap', 'beanie', 'bucket_hat', 'fedora']
+        && isValidHex(o.headwearColor)
+        && o.bag is string && o.bag.size() <= 24 && o.bag in ['none', 'crossbody', 'tote']
+        && isValidHex(o.bagColor)
+        && o.tattoo is string && o.tattoo.size() <= 24 && o.tattoo in ['none', 'forearm_band', 'sleeve_geo'];
+    }
+
+    function isValidSavedAvatar(data, userId, avatarId) {
+      return data is map
+        && data.keys().hasAll([
+          'id', 'ownerId', 'name', 'source', 'identityNotes',
+          'identity', 'lastOutfit', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'source', 'identityNotes', 'activeOutfitId',
+          'identity', 'lastOutfit', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == avatarId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 48
+        && data.source is string && data.source.size() <= 16
+        && data.source in ['default', 'photo', 'custom', 'template']
+        && data.identityNotes is string
+        && data.identityNotes.size() <= 500
+        && (!('activeOutfitId' in data) || data.activeOutfitId == null || isValidId(data.activeOutfitId))
+        && isValidIdentity(data.identity)
+        && isValidOutfitMap(data.lastOutfit)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedOutfit(data, userId, outfitId) {
+      return data is map
+        && data.keys().hasAll(['id', 'ownerId', 'name', 'outfit', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'outfit', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == outfitId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 48
+        && isValidOutfitMap(data.outfit)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId}
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId)
+        && isValidId(userId)
+        && (resource == null || existing().uid == request.auth.uid);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: UpdateProfile
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && existing().uid == request.auth.uid;
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /users/{userId}/avatars/{avatarId}
+      // -----------------------------------------------------------------------
+      match /avatars/{avatarId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(avatarId)
+          && (resource == null || existing().ownerId == request.auth.uid)
+          && hasParentProfile(userId);
+
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(avatarId)
+          && isValidSavedAvatar(incoming(), userId, avatarId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentProfile(userId)
+          && hasValidOutfitRef(userId, incoming());
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(avatarId)
+          && isValidSavedAvatar(incoming(), userId, avatarId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: RenameAvatar
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+            // Action: SaveAvatarState
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'source', 'identityNotes', 'activeOutfitId', 'identity', 'lastOutfit', 'updatedAt'
+            ])
+          )
+          && hasParentProfile(userId)
+          && hasValidOutfitRef(userId, incoming());
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(avatarId)
+          && existing().ownerId == request.auth.uid
+          && hasParentProfile(userId);
+      }
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /users/{userId}/outfits/{outfitId}
+      // -----------------------------------------------------------------------
+      match /outfits/{outfitId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(outfitId)
+          && (resource == null || existing().ownerId == request.auth.uid)
+          && hasParentProfile(userId);
+
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && resource.data.ownerId == request.auth.uid
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(outfitId)
+          && isValidSavedOutfit(incoming(), userId, outfitId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentProfile(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(outfitId)
+          && isValidSavedOutfit(incoming(), userId, outfitId)
+          && existing().ownerId == request.auth.uid
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: RenameOutfit
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']) ||
+            // Action: UpdateOutfitPieces
+            incoming().diff(existing()).affectedKeys().hasOnly(['outfit', 'updatedAt']) ||
+            // Action: SaveOutfit
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'outfit', 'updatedAt'])
+          )
+          && hasParentProfile(userId);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(outfitId)
+          && existing().ownerId == request.auth.uid
+          && hasParentProfile(userId);
+      }
+    }
+  }
+}

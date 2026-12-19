@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --color-feldgrau: #3A4B41;
+  --color-feldgrau-dark: #2B3830;
+  --color-feldgrau-soft: #4A5F53;
+  --color-wheat: #E6CFA7;
+  --color-wheat-deep: #D5BA8A;
+  --color-canvas: #F7F5EF;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #EFECE3;
+  --color-ink: #222B26;
+  --color-ink-muted: #5C655F;
+  --color-hairline: #DDD8CB;
+
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F7F5EF;
+    color: #222B26;
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  button, a, input, select, textarea {
+    outline-color: #3A4B41;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.kladi-glass {
+  background: rgba(247, 245, 239, 0.86);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.kladi-glass-dark {
+  background: rgba(58, 75, 65, 0.90);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in-up {
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Custom subtle range inputs matching KLADI Feldgrau & Wheat */
+input[type="range"].kladi-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  border-radius: 9999px;
+  background: #DDD8CB;
+  outline: none;
+}
+
+input[type="range"].kladi-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #3A4B41;
+  border: 2px solid #E6CFA7;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+input[type="range"].kladi-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+}
+
+input[type="range"].kladi-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #3A4B41;
+  border: 2px solid #E6CFA7;
+  cursor: pointer;
+}

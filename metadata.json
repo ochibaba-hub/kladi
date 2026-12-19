@@ -1,0 +1,6 @@
+{
+  "name": "KLADI",
+  "description": "KLADI pairs a personal AI fashion stylist with an interactive 3D Avatar Studio, outfit discovery, and a Kenyan independent fashion marketplace.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

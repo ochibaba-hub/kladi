@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Private owner-scoped profile metadata for a signed-in KLADI user (no PII email/phone stored).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "User display name shown in the studio header."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "SavedAvatar": {
+      "title": "Saved Avatar",
+      "description": "Personalized 3D parametric avatar record owned by a user (thumbnails are cached locally, not stored as blobs).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Avatar document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID (immutable)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "User-assigned avatar name."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["default", "photo", "custom", "template"],
+          "description": "Origin of the avatar configuration."
+        },
+        "identityNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Short descriptive summary of the avatar or multi-view photo analysis."
+        },
+        "activeOutfitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional ID of the currently linked saved outfit (omitted or null when unset)."
+        },
+        "identity": {
+          "type": "object",
+          "description": "Native map holding parametric face, eyes, brows, nose, mouth, skin, hair, beard, and body DNA."
+        },
+        "lastOutfit": {
+          "type": "object",
+          "description": "Native map holding the 24-field OutfitConfig last worn by this avatar."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write."
+        }
+      },
+      "required": ["id", "ownerId", "name", "source", "identityNotes", "identity", "lastOutfit", "createdAt", "updatedAt"]
+    },
+    "SavedOutfit": {
+      "title": "Saved Outfit",
+      "description": "Reusable 3D outfit preset owned by a user, stored independently from avatar face and body identity.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Outfit document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID (immutable)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "User-assigned outfit name."
+        },
+        "outfit": {
+          "type": "object",
+          "description": "Native map holding the 24-field OutfitConfig."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write."
+        }
+      },
+      "required": ["id", "ownerId", "name", "outfit", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only user profile document serving as the parent root for saved avatars and outfits."
+    },
+    "/users/{userId}/avatars/{avatarId}": {
+      "schema": { "$ref": "#/entities/SavedAvatar" },
+      "description": "Private subcollection of a user's saved 3D avatars."
+    },
+    "/users/{userId}/outfits/{outfitId}": {
+      "schema": { "$ref": "#/entities/SavedOutfit" },
+      "description": "Private subcollection of a user's saved reusable outfits."
+    }
+  }
+}

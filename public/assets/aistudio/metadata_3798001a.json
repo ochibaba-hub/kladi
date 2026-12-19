@@ -1,0 +1,6 @@
+{
+  "name": "KLADI",
+  "description": "Personal AI fashion stylist, 3D Avatar Studio, virtual fitting room, and fashion discovery platform.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
