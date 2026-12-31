@@ -1,0 +1,1067 @@
+# KLADI — COMPLETE MARKETPLACE COMMERCE, PAYMENT, BUYER PROTECTION, SELLER PAYOUT & DELIVERY SYSTEM
+
+**Project:** Existing KLADI application  
+**Implementation date:** December 23, 2026  
+**Marketplace currency:** Kenyan Shilling (KES / KSh)  
+**KLADI commission:** 5%  
+**Initial delivery model:** Seller-managed delivery  
+**Future delivery model:** KLADI-owned delivery network  
+**Payment activation:** Pending external provider authorisation
+
+---
+
+# 1. PRIMARY DEVELOPMENT INSTRUCTION
+
+Continue developing the existing KLADI application.
+
+Implement a complete, integrated marketplace commerce infrastructure covering:
+
+1. Buyer checkout and payments.
+2. Payment verification.
+3. Conditional payment holding / escrow architecture.
+4. Seller order management.
+5. Seller-managed deliveries.
+6. Buyer protection.
+7. Delivery verification.
+8. Dispute resolution.
+9. Refund management.
+10. Seller payouts.
+11. Automatic 5% KLADI commission.
+12. KLADI financial management.
+13. Marketplace administration.
+14. Future delivery network compatibility.
+
+This is an implementation task, not a request for a proposal or a visual prototype.
+
+Build the actual backend, frontend, database integrations, business logic, security controls and workflows.
+
+## Mandatory preservation requirements
+
+- Work on the existing source code.
+- Do not rebuild KLADI.
+- Do not redesign existing pages unnecessarily.
+- Do not delete existing marketplace functionality.
+- Do not replace the authentication system.
+- Do not replace the database.
+- Do not create duplicate product catalogues.
+- Reuse existing product, seller, customer, order and checkout components wherever possible.
+- Preserve existing working AI Stylist, Avatar Studio, Virtual Try-On and Virtual Wardrobe features.
+- Preserve existing API integrations.
+- Inspect the current implementation before modifying it.
+
+Deliver complete integrated changes, not isolated code snippets.
+
+---
+
+# 2. API KEYS, CREDENTIALS AND AUTHORISATION — LEAVE BLANK
+
+The owner has not yet obtained authorisation for all required payment and financial services.
+
+Therefore, do not enter, generate, invent or request fabricated credentials.
+
+Create a secure environment configuration template with blank values.
+
+Use placeholders such as:
+
+```env
+# PAYMENT PROVIDER
+INTASEND_API_KEY=
+INTASEND_PUBLISHABLE_KEY=
+INTASEND_WEBHOOK_SECRET=
+
+# MARKETPLACE SETTLEMENT / ESCROW
+ESCROW_PROVIDER=
+ESCROW_API_KEY=
+ESCROW_API_SECRET=
+ESCROW_WEBHOOK_SECRET=
+
+# PAYMENT CONFIGURATION
+PAYMENT_ENVIRONMENT=sandbox
+ENABLE_LIVE_PAYMENTS=false
+ENABLE_ESCROW_RELEASE=false
+ENABLE_SELLER_PAYOUTS=false
+
+# FUTURE DELIVERY INTEGRATION
+DELIVERY_PROVIDER=
+DELIVERY_API_KEY=
+DELIVERY_API_SECRET=
+```
+
+These are configuration placeholders only. Verify the actual variable names and authentication requirements against the selected provider's documentation before implementing a live adapter.
+
+Additional requirements:
+
+- Keep all private credentials on the backend.
+- Never expose secrets to frontend code.
+- Never print credentials in logs.
+- Never insert sample credentials that could accidentally be mistaken for real credentials.
+- Do not activate live payments.
+- Do not initiate real seller payouts.
+- Do not release real customer funds.
+- Do not register accounts or accept provider agreements on behalf of the owner.
+
+Build the entire architecture so credentials can be inserted later without rewriting the application.
+
+Provide a configuration checklist showing which credentials and approvals are still needed.
+
+---
+
+# 3. KLADI'S 5% SELLER COMMISSION
+
+Set the default KLADI marketplace commission to 5%.
+
+KLADI earns 5% of the product subtotal for each successfully completed sale.
+
+Calculation:
+
+```text
+Product subtotal = Sum of product prices × quantities
+
+KLADI commission = Product subtotal × 0.05
+
+Seller product earnings = Product subtotal - KLADI commission
+```
+
+Example:
+
+```text
+Product price:             KSh 3,000
+KLADI commission (5%):    KSh 150
+Seller product earnings:  KSh 2,850
+```
+
+Commission rules:
+
+- Apply commission to product value only.
+- Exclude delivery fees.
+- Exclude separately disclosed taxes.
+- Do not deduct commission twice.
+- Refund the corresponding commission when product value is refunded.
+- Record the commission rate at transaction creation.
+- Preserve historical commission calculations.
+- Allow authorised administrators to configure the rate.
+- Default rate must remain 5%.
+
+The seller must be able to see exactly how much KLADI deducts.
+
+The buyer must not be charged an undisclosed commission.
+
+---
+
+# 4. BUYER CHECKOUT AND PAYMENT FLOW
+
+The buyer must successfully pay before an order becomes a confirmed paid order and the seller receives an actionable order notification.
+
+Integrate this with the existing KLADI checkout.
+
+The checkout must display:
+
+- Product name.
+- Seller name.
+- Quantity.
+- Product subtotal.
+- Delivery destination.
+- Delivery fee.
+- Applicable disclosed taxes.
+- Total payable.
+- Payment method.
+- Order terms.
+- Buyer protection explanation.
+
+Example:
+
+```text
+Product:              KSh 3,000
+Delivery:             KSh 250
+------------------------------
+Total:                KSh 3,250
+```
+
+Delivery charges must remain separate from product prices.
+
+## Payment methods
+
+Prepare the architecture for:
+
+- M-Pesa.
+- Bank payment methods where supported.
+- Other payment methods supported by the approved provider.
+
+Do not assume that every method is available until provider onboarding and approval are complete.
+
+## Payment workflow
+
+1. Buyer selects products.
+2. Buyer chooses delivery location.
+3. System calculates delivery charges.
+4. System calculates total payable.
+5. Buyer selects payment method.
+6. Backend creates a pending payment and order reference.
+7. Payment provider processes the transaction.
+8. Backend independently verifies the transaction.
+9. If payment is successful and funds are secured under an approved arrangement, update the payment status.
+10. Seller receives a paid-order notification.
+
+Never trust a frontend success message.
+
+Use signed provider webhooks and independent transaction verification.
+
+Prevent duplicate payments, duplicate orders and replayed webhooks.
+
+If payment fails, the order must not be sent to the seller as a paid order.
+
+---
+
+# 5. ESCROW AND CONDITIONAL PAYMENT HOLDING
+
+Implement an escrow-compatible financial architecture.
+
+KLADI wants to protect buyers by ensuring that sellers do not receive their earnings before the agreed delivery conditions have been fulfilled.
+
+IMPORTANT:
+
+Do not independently hold customer funds in an ordinary KLADI operating account and describe that arrangement as escrow.
+
+The actual holding of funds must be handled by a properly authorised and contracted provider.
+
+The selected provider must explicitly support the required marketplace settlement structure, including:
+
+- Holding or safeguarding funds.
+- Conditional release.
+- Seller settlement.
+- Refunds.
+- Dispute-related payout restrictions.
+- Transaction reconciliation.
+
+IntaSend must not automatically be treated as an escrow provider simply because it supports collections or split payments.
+
+Build a provider-independent escrow adapter.
+
+## Required architecture
+
+```text
+KLADI CHECKOUT
+      |
+      v
+PAYMENT PROVIDER
+      |
+      v
+PAYMENT VERIFICATION
+      |
+      v
+APPROVED FUNDS-HOLDING ARRANGEMENT
+      |
+      v
+SELLER NOTIFICATION
+      |
+      v
+SELLER DISPATCH
+      |
+      v
+BUYER DELIVERY CONFIRMATION
+      |
+      v
+INSPECTION PERIOD
+      |
+      v
+CONDITIONAL RELEASE
+      |
+      v
+SELLER PAYOUT + KLADI COMMISSION
+```
+
+## Payment statuses
+
+Implement:
+
+- `pending`
+- `processing`
+- `paid`
+- `secured`
+- `failed`
+- `cancelled`
+- `refund_pending`
+- `partially_refunded`
+- `refunded`
+- `disputed`
+- `release_pending`
+- `released`
+
+Only verified backend/provider events can change financial statuses.
+
+## Important fallback
+
+Until the provider has authorised and activated the required holding arrangement:
+
+- Keep live payment functionality disabled.
+- Allow sandbox testing.
+- Allow developers to test order workflows using clearly labelled mock transactions.
+- Do not claim customer funds are protected by escrow.
+- Do not release actual funds.
+- Clearly indicate that financial provider activation is pending.
+
+Do not use an ordinary payment collection account as an undocumented substitute.
+
+---
+
+# 6. SELLER DASHBOARD AND ORDER MANAGEMENT
+
+Extend the existing seller dashboard.
+
+Create a dedicated order management section.
+
+Seller dashboard should show:
+
+- New paid orders.
+- Orders awaiting acceptance.
+- Orders being prepared.
+- Ready-for-dispatch orders.
+- Dispatched orders.
+- Delivered orders.
+- Completed orders.
+- Cancelled orders.
+- Disputed orders.
+- Pending earnings.
+- Available earnings.
+- Completed payouts.
+
+## Seller order workflow
+
+After verified payment and approved holding confirmation:
+
+1. Notify the seller.
+2. Display the order.
+3. Allow seller to accept or reject.
+4. Allow seller to prepare the product.
+5. Allow seller to mark it ready.
+6. Allow seller to arrange delivery.
+7. Allow seller to enter rider or courier details.
+8. Allow seller to mark the order dispatched.
+9. Allow seller to provide delivery evidence.
+10. Display expected seller earnings.
+
+## Dispatch deadlines
+
+Use configurable deadlines.
+
+Suggested initial defaults:
+
+- Seller acceptance: 24 hours.
+- Seller dispatch: 3 calendar days.
+- Longer preparation periods may be specified in the listing.
+
+If the seller does not act:
+
+- Notify seller.
+- Notify buyer.
+- Escalate overdue orders.
+- Allow authorised cancellation.
+- Initiate the applicable refund process.
+
+Do not automatically release seller funds because a dispatch deadline has expired.
+
+---
+
+# 7. MANUAL DELIVERY SYSTEM — INITIAL LAUNCH
+
+For now, sellers arrange their own deliveries.
+
+KLADI will not operate a delivery fleet at launch.
+
+Sellers may use:
+
+- Independent boda boda riders.
+- Local delivery drivers.
+- Courier companies.
+- Their own delivery arrangements.
+
+Create seller delivery settings.
+
+## Seller delivery configuration
+
+Allow sellers to define:
+
+- Counties served.
+- Towns served.
+- Estates and delivery zones.
+- Delivery charges.
+- Same-day delivery.
+- Next-day delivery.
+- Estimated delivery times.
+- Collection arrangements, where applicable.
+
+## Delivery charge calculation
+
+Delivery fees must be configured by sellers and calculated based on the buyer's delivery location.
+
+Display the final delivery fee before checkout.
+
+The delivery fee must:
+
+- Be separate from product prices.
+- Be recorded independently.
+- Be excluded from the 5% commission.
+- Be accounted for separately.
+- Be paid to the seller for the delivery arrangement, subject to the agreed provider settlement structure.
+
+The seller is responsible for paying their chosen rider or courier.
+
+## Delivery information
+
+When dispatching an order, the seller must be able to enter:
+
+- Delivery method.
+- Rider name.
+- Rider phone number.
+- Courier company.
+- Tracking number, if available.
+- Dispatch date.
+- Estimated delivery date.
+- Delivery notes.
+
+Make courier tracking optional.
+
+Do not pretend that manual courier updates are live GPS tracking.
+
+## Delivery statuses
+
+Implement:
+
+- `preparing`
+- `ready_for_collection`
+- `dispatched`
+- `in_transit`
+- `out_for_delivery`
+- `delivered`
+- `delivery_failed`
+- `returned_to_seller`
+
+Buyers should see delivery updates in their order dashboard.
+
+---
+
+# 8. BUYER PROTECTION AND DELIVERY VERIFICATION
+
+Create a buyer protection system integrated with the existing order details page.
+
+## Delivery OTP
+
+Generate a secure, unique OTP for eligible deliveries.
+
+Workflow:
+
+1. Backend generates an OTP.
+2. Buyer receives it through an authorised notification channel.
+3. Seller or rider requests the OTP at handover.
+4. Buyer provides the OTP.
+5. Backend validates the OTP.
+6. Successful verification records delivery confirmation.
+7. Start the inspection period.
+
+Security requirements:
+
+- Do not expose the OTP to sellers.
+- Use expiry times.
+- Limit verification attempts.
+- Prevent OTP reuse.
+- Store OTPs securely.
+- Record verification timestamps.
+- Allow authorised dispute handling.
+
+If SMS credentials are unavailable, support a secure in-app confirmation fallback.
+
+## Buyer confirmation
+
+The buyer should also have an option to confirm receipt inside KLADI.
+
+## Inspection window
+
+Implement a configurable 24-hour inspection period after verified delivery.
+
+During this period, buyers may:
+
+- Confirm satisfaction.
+- Report incorrect products.
+- Report damaged products.
+- Report missing products.
+- Report significant differences from the listing.
+- Open a dispute.
+
+If the buyer does not open a dispute during the disclosed inspection period, the system may request payout release.
+
+The release must still comply with the approved provider agreement.
+
+---
+
+# 9. DISPUTE MANAGEMENT AND REFUNDS
+
+Create a dedicated dispute management workflow.
+
+## Buyer dispute categories
+
+- Order never arrived.
+- Seller never dispatched.
+- Wrong item received.
+- Damaged item received.
+- Missing items.
+- Item significantly different from listing.
+- Suspected seller fraud.
+- Other order problems.
+
+## Dispute workflow
+
+1. Buyer submits dispute.
+2. Backend records dispute.
+3. Order becomes disputed.
+4. Payout is blocked or held through the provider where supported.
+5. Seller is notified.
+6. Buyer submits evidence.
+7. Seller submits their response.
+8. Administrator reviews evidence.
+9. Administrator makes a documented decision.
+10. Provider executes the authorised refund or payout instruction.
+11. Financial records are updated.
+
+## Resolution options
+
+- Full refund.
+- Partial refund.
+- Release seller payout.
+- Return and refund.
+- Further investigation.
+
+Only authorised administrators may resolve disputes.
+
+Keep complete audit logs.
+
+Never delete financial or dispute history.
+
+Do not release funds while a valid unresolved dispute exists.
+
+---
+
+# 10. SELLER PAYOUT SYSTEM
+
+Create a seller earnings and payout dashboard.
+
+Display:
+
+- Total sales.
+- Pending earnings.
+- Funds awaiting delivery confirmation.
+- Earnings under dispute.
+- Available balance.
+- KLADI commission deducted.
+- Completed payouts.
+- Failed payouts.
+- Payout history.
+
+## Payout calculation
+
+For a KSh 3,000 product sale:
+
+```text
+Product subtotal:         KSh 3,000
+KLADI commission (5%):   KSh 150
+Seller earnings:         KSh 2,850
+```
+
+Delivery charges are handled separately.
+
+Processing fees and provider fees must be disclosed in the seller agreement and accounted for separately.
+
+## Payout methods
+
+Prepare support for:
+
+- M-Pesa.
+- Bank transfers.
+
+Availability depends on provider approval.
+
+Requirements:
+
+- Verify seller identity.
+- Verify payout ownership.
+- Securely store payout details.
+- Prevent duplicate payouts.
+- Validate payout instructions server-side.
+- Record provider references.
+- Handle failed payouts.
+- Notify sellers of payout status.
+
+Never allow sellers to withdraw unreleased, disputed or pending funds.
+
+---
+
+# 11. KLADI ADMIN DASHBOARD AND FINANCIAL MANAGEMENT
+
+Extend the existing administration dashboard.
+
+Create a financial management section.
+
+## Financial overview
+
+Display:
+
+- Gross merchandise value.
+- Total completed sales.
+- Total KLADI commission.
+- Pending commission.
+- Seller payable balances.
+- Funds awaiting delivery.
+- Funds under dispute.
+- Total refunds.
+- Total completed payouts.
+- Delivery charges.
+- Processing fees.
+- Escrow/provider fees.
+- Net platform revenue.
+
+## Revenue calculations
+
+KLADI's 5% commission is earned on successfully completed and eligible product sales.
+
+Do not count:
+
+- Unpaid orders.
+- Failed transactions.
+- Cancelled orders.
+- Refunded product value.
+- Unreleased pending transactions.
+
+Keep gross merchandise value separate from actual platform revenue.
+
+## Admin controls
+
+Authorised administrators should be able to:
+
+- View all transactions.
+- Search orders.
+- View sellers.
+- Review payment references.
+- Review delivery evidence.
+- Review disputes.
+- Authorise permitted refunds.
+- Review payout status.
+- Configure commission.
+- Configure inspection periods.
+- Configure dispatch deadlines.
+- Manage delivery settings.
+- Export financial reports.
+
+Every financial action must be auditable.
+
+---
+
+# 12. NOTIFICATIONS
+
+Use KLADI's existing notification architecture.
+
+## Buyer notifications
+
+- Payment successful.
+- Order confirmed.
+- Seller accepted order.
+- Seller preparing order.
+- Order dispatched.
+- Delivery update.
+- Delivery OTP.
+- Order delivered.
+- Inspection period ending.
+- Dispute opened.
+- Refund processing.
+- Refund completed.
+
+## Seller notifications
+
+- New paid order.
+- Order approaching dispatch deadline.
+- Order cancelled.
+- Delivery information submitted.
+- Buyer confirmed delivery.
+- Dispute opened.
+- Dispute resolved.
+- Payout processing.
+- Payout successful.
+- Payout failed.
+
+## Administrator notifications
+
+- Suspicious payment.
+- Failed payment verification.
+- Overdue dispatch.
+- Delivery overdue.
+- New dispute.
+- Failed refund.
+- Failed payout.
+- Provider webhook errors.
+
+Use in-app notifications first. SMS and additional channels can be enabled when authorised credentials become available.
+
+---
+
+# 13. DATABASE AND FINANCIAL LEDGER
+
+Inspect the existing database before making modifications.
+
+Extend existing structures instead of duplicating them.
+
+Ensure the following information is persistently recorded.
+
+## Orders
+
+- Order ID.
+- Buyer ID.
+- Seller ID.
+- Order reference.
+- Product subtotal.
+- Delivery fee.
+- Commission rate.
+- Commission amount.
+- Seller payable amount.
+- Total payable.
+- Order status.
+- Payment status.
+- Delivery status.
+- Timestamps.
+
+## Payments
+
+- Payment ID.
+- Order ID.
+- Provider reference.
+- Transaction ID.
+- Amount.
+- Currency.
+- Payment method.
+- Verification status.
+- Holding status.
+- Refund status.
+- Timestamps.
+
+## Deliveries
+
+- Delivery ID.
+- Order ID.
+- Seller ID.
+- Delivery method.
+- Delivery fee.
+- Courier information.
+- Tracking reference.
+- Dispatch date.
+- Delivery date.
+- Proof of delivery.
+
+## Payouts
+
+- Payout ID.
+- Seller ID.
+- Order ID.
+- Gross earnings.
+- Commission deduction.
+- Other disclosed deductions.
+- Net payout.
+- Provider reference.
+- Payout status.
+- Completion timestamp.
+
+## Disputes
+
+- Dispute ID.
+- Order ID.
+- Buyer ID.
+- Seller ID.
+- Dispute category.
+- Description.
+- Evidence.
+- Status.
+- Resolution.
+- Administrator ID.
+- Timestamps.
+
+## Financial ledger
+
+Create an auditable ledger recording:
+
+- Product sales.
+- KLADI commission.
+- Delivery charges.
+- Payment processing charges.
+- Provider fees.
+- Seller payable balances.
+- Payouts.
+- Refunds.
+- Adjustments.
+
+Use database transactions, foreign keys, unique references and indexes.
+
+Never allow frontend requests to directly modify financial balances.
+
+---
+
+# 14. MULTI-SELLER ORDERS
+
+The marketplace must support buyers purchasing from multiple sellers in one checkout.
+
+For example:
+
+A buyer purchases:
+- A hoodie from Seller A.
+- Shoes from Seller B.
+- Trousers from Seller C.
+
+The system must:
+
+1. Create a parent checkout/order.
+2. Allocate items into individual seller sub-orders.
+3. Calculate each seller's 5% commission independently.
+4. Calculate delivery separately for each seller shipment.
+5. Notify each seller only about their own items.
+6. Allow each seller to arrange their own delivery.
+7. Track each shipment independently.
+8. Release each seller's eligible payout independently.
+9. Allow disputes to affect the relevant seller sub-order without automatically freezing unrelated completed transactions.
+
+The buyer must have one understandable order overview showing all shipments.
+
+Do not assume that all products in one checkout will be dispatched together.
+
+---
+
+# 15. SECURITY AND FRAUD PREVENTION
+
+Implement:
+
+- Server-side financial calculations.
+- Signed webhook verification.
+- Idempotent payment processing.
+- Duplicate payment prevention.
+- Duplicate payout prevention.
+- OTP expiration and attempt limits.
+- Role-based access control.
+- Seller ownership verification.
+- Buyer ownership verification.
+- Secure evidence uploads.
+- Financial audit logs.
+- Secure payout detail handling.
+- Provider transaction reconciliation.
+
+Never trust frontend-submitted payment, delivery, commission or payout statuses.
+
+Never allow a seller to approve their own payout.
+
+Never allow a buyer to manipulate another user's order.
+
+---
+
+# 16. FUTURE KLADI DELIVERY NETWORK
+
+Build the delivery architecture to support KLADI's future logistics expansion.
+
+For now, sellers manage delivery themselves.
+
+In the future, KLADI should be able to introduce:
+
+- KLADI rider accounts.
+- Rider identity verification.
+- Rider dashboards.
+- Delivery assignment.
+- Available rider discovery.
+- Automated collection requests.
+- GPS tracking.
+- Delivery pricing by distance.
+- Rider payments.
+- Rider performance reports.
+- Delivery support and complaints.
+
+Use a provider-independent delivery architecture.
+
+Do not activate or build a separate fleet management system as a requirement for the initial launch.
+
+Ensure the current seller-managed system can later coexist with KLADI-arranged delivery.
+
+---
+
+# 17. REQUIRED TESTING
+
+Test the complete implementation using sandbox or mock transactions.
+
+Required test scenarios:
+
+1. Successful simulated payment.
+2. Failed payment.
+3. Duplicate payment webhook.
+4. Seller receives paid order.
+5. Seller rejects order.
+6. Seller misses dispatch deadline.
+7. Seller enters manual delivery details.
+8. Buyer receives delivery OTP.
+9. Correct OTP confirms delivery.
+10. Incorrect OTP is rejected.
+11. Expired OTP is rejected.
+12. Buyer opens dispute.
+13. Disputed funds remain unreleased.
+14. Full refund.
+15. Partial refund.
+16. Seller payout calculation.
+17. Failed payout.
+18. Duplicate payout prevention.
+19. 5% commission calculation.
+20. Delivery fee excluded from commission.
+21. Multiple sellers in one checkout.
+22. Separate seller shipments.
+23. One seller dispute does not block unrelated eligible payouts.
+24. Admin financial reporting.
+25. Database persistence after refresh and re-login.
+
+Run:
+
+- TypeScript checks.
+- Production build.
+- Backend tests.
+- Frontend tests.
+- API integration tests.
+- Security checks.
+
+Fix all errors caused by the implementation.
+
+---
+
+# 18. PROVIDER APPROVAL AND MANUAL SETUP CHECKLIST
+
+Keep the following as pending external dependencies.
+
+Do not pretend these have been completed.
+
+### Payment provider
+
+- [ ] Obtain owner authorisation.
+- [ ] Complete merchant onboarding.
+- [ ] Obtain production API credentials.
+- [ ] Configure webhook secrets.
+- [ ] Verify M-Pesa collection support.
+- [ ] Verify refund support.
+- [ ] Verify seller payout support.
+
+### Escrow / conditional settlement
+
+- [ ] Identify an appropriately authorised provider.
+- [ ] Obtain written confirmation of marketplace holding functionality.
+- [ ] Confirm funds safeguarding arrangements.
+- [ ] Confirm conditional seller payouts.
+- [ ] Confirm dispute-related payout holds.
+- [ ] Confirm refund handling.
+- [ ] Complete provider agreements and required approvals.
+
+### Seller onboarding
+
+- [ ] Establish seller verification requirements.
+- [ ] Collect required seller details.
+- [ ] Verify payout ownership.
+- [ ] Obtain seller agreement acceptance.
+
+### Production launch
+
+- [ ] Add authorised credentials.
+- [ ] Configure production webhooks.
+- [ ] Test real payment with explicit owner approval.
+- [ ] Test conditional settlement.
+- [ ] Test seller payout.
+- [ ] Enable live marketplace transactions only after approval.
+
+Keep all credentials blank until the owner supplies them.
+
+---
+
+# 19. IMPLEMENTATION ORDER
+
+Work in this order:
+
+**Phase 1:** Inspect existing marketplace, checkout, order, database and payment systems.
+
+**Phase 2:** Implement 5% commission and transaction ledger.
+
+**Phase 3:** Implement payment-provider adapter and sandbox checkout.
+
+**Phase 4:** Implement conditional holding architecture.
+
+**Phase 5:** Implement seller order management and notifications.
+
+**Phase 6:** Implement manual seller delivery.
+
+**Phase 7:** Implement buyer OTP, delivery confirmation and inspection window.
+
+**Phase 8:** Implement disputes and refunds.
+
+**Phase 9:** Implement seller payout management.
+
+**Phase 10:** Implement KLADI financial and admin dashboards.
+
+**Phase 11:** Implement future delivery-provider compatibility.
+
+**Phase 12:** Run complete testing and production build.
+
+Do not skip testing between phases.
+
+---
+
+# 20. FINAL DELIVERABLES
+
+Provide:
+
+1. Complete updated KLADI source code.
+2. All database migrations.
+3. All backend integrations.
+4. All frontend integrations.
+5. Updated environment variable template with blank credentials.
+6. Payment provider configuration documentation.
+7. Escrow activation checklist.
+8. Seller delivery instructions.
+9. Buyer protection and dispute workflow.
+10. Financial commission documentation.
+11. Test results.
+12. Production build results.
+13. Remaining issues and manual requirements.
+
+Clearly distinguish:
+
+- Implemented and tested.
+- Implemented but awaiting credentials.
+- Awaiting external provider approval.
+- Not yet implemented.
+
+Do not report a mock transaction as a real payment.
+
+Do not report a simulated escrow hold as actual safeguarded funds.
+
+Do not report a mock payout as a completed seller payout.
+
+---
+
+# FINAL DIRECTIVE
+
+Implement this entire marketplace financial and delivery system directly inside the existing KLADI application.
+
+The initial marketplace model is:
+
+- Buyers pay before sellers receive confirmed paid orders.
+- Payment verification happens on the backend.
+- Customer funds are held through an approved third-party arrangement.
+- Sellers arrange their own delivery.
+- Delivery charges are separate from product prices.
+- Buyers confirm receipt.
+- Disputes prevent premature payouts.
+- Sellers receive their eligible earnings after the agreed conditions are fulfilled.
+- KLADI earns 5% commission on completed eligible product sales.
+- KLADI's own delivery network will be introduced in the future.
+
+Leave all payment API keys, escrow credentials and provider authorisation fields blank.
+
+Implement the architecture now, use sandbox/mock testing, and keep live payment, escrow release and payout functionality disabled until the owner authorises activation.
+
+Preserve the existing KLADI application and all its working features.
+
+**Do not just describe what needs to be built. Build it, integrate it, test it and deliver the complete updated project.**
+
+KLADI — YOUR STYLE. THE KENYAN WAY.

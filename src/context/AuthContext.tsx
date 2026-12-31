@@ -9,8 +9,17 @@ interface AuthContextValue {
   unreadNotifications: number;
   loading: boolean;
   refreshAuth: () => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
-  register: (payload: { email: string; password: string; displayName: string; phoneKe?: string }) => Promise<void>;
+  login: (email: string, password: string) => Promise<{ requiresMfa?: boolean; mfaTicket?: string }>;
+  verifyMfaLogin: (mfaTicket: string, code: string) => Promise<void>;
+  register: (payload: {
+    email: string;
+    password: string;
+    displayName: string;
+    phoneKe?: string;
+    acceptedTerms?: boolean;
+    ageConfirmed?: boolean;
+    marketingOptIn?: boolean;
+  }) => Promise<void>;
   loginWithGoogle: (idToken: string) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -60,9 +69,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const data = await apiFetch<{ user: PublicUser; token: string }>('/api/auth/login', {
+      const data = await apiFetch<{
+        requiresMfa?: boolean;
+        mfaTicket?: string;
+        user?: PublicUser;
+        token?: string;
+      }>('/api/auth/login', {
         method: 'POST',
         json: { email, password },
+      });
+      if (data.requiresMfa && data.mfaTicket) {
+        return { requiresMfa: true, mfaTicket: data.mfaTicket };
+      }
+      if (data.user && data.token) {
+        await applySession({ user: data.user, token: data.token });
+      }
+      return { requiresMfa: false };
+    },
+    [applySession]
+  );
+
+  const verifyMfaLogin = useCallback(
+    async (mfaTicket: string, code: string) => {
+      const data = await apiFetch<{ user: PublicUser; token: string }>('/api/auth/mfa/verify-login', {
+        method: 'POST',
+        json: { mfaTicket, code },
       });
       await applySession(data);
     },
@@ -70,7 +101,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const register = useCallback(
-    async (payload: { email: string; password: string; displayName: string; phoneKe?: string }) => {
+    async (payload: {
+      email: string;
+      password: string;
+      displayName: string;
+      phoneKe?: string;
+      acceptedTerms?: boolean;
+      ageConfirmed?: boolean;
+      marketingOptIn?: boolean;
+    }) => {
       const data = await apiFetch<{ user: PublicUser; token: string }>('/api/auth/register', {
         method: 'POST',
         json: payload,
@@ -113,6 +152,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         refreshAuth: () => refreshAuth(false),
         login,
+        verifyMfaLogin,
         register,
         loginWithGoogle,
         logout,

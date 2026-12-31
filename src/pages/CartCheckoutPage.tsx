@@ -43,7 +43,7 @@ export function CartPage() {
       </h1>
 
       {items.length === 0 ? (
-        <div className="bg-white border border-[#DDD8CB] p-12 text-center">
+        <div className="kladi-glass-medium rounded-2xl p-12 text-center">
           <p className="text-sm text-[#5C655F] mb-5">Your bag is currently empty.</p>
           <Link to="/marketplace" className="bg-[#3A4B41] text-[#F7F5EF] px-6 py-2.5 text-sm">
             Explore Marketplace
@@ -55,7 +55,7 @@ export function CartPage() {
             {items.map((item) => (
               <div
                 key={item.id}
-                className="bg-white border border-[#DDD8CB] p-4 flex flex-col sm:flex-row gap-5 items-start sm:items-center"
+                className="kladi-glass-medium rounded-2xl p-4 flex flex-col sm:flex-row gap-5 items-start sm:items-center"
               >
                 <Link to={`/product/${item.productId}`} className="w-28 h-24 shrink-0 bg-[#EFECE3] overflow-hidden">
                   <ProductImage src={item.image} alt={item.title} className="w-full h-full object-cover" />
@@ -103,7 +103,7 @@ export function CartPage() {
             ))}
           </div>
 
-          <aside className="lg:col-span-4 bg-white border border-[#DDD8CB] p-6 h-fit space-y-5">
+          <aside className="lg:col-span-4 kladi-glass-medium rounded-2xl p-6 h-fit space-y-5">
             <h2 className="font-display text-2xl text-[#3A4B41]">Order Summary</h2>
             <div className="space-y-2 text-sm border-y border-[#DDD8CB] py-4">
               <div className="flex justify-between">
@@ -137,8 +137,20 @@ export function CheckoutPage() {
   const [phoneKe, setPhoneKe] = useState(user?.phoneKe || '');
   const [county, setCounty] = useState('Nairobi');
   const [address, setAddress] = useState('');
-  const [method, setMethod] = useState<'mpesa_stk' | 'card'>('mpesa_stk');
+  const [method, setMethod] = useState<'mpesa_stk' | 'intasend' | 'bank_transfer' | 'sandbox_mock'>('mpesa_stk');
   const [submitting, setSubmitting] = useState(false);
+  const [quote, setQuote] = useState<{
+    groups: Array<{
+      sellerId: string;
+      sellerShopName: string;
+      subtotalKes: number;
+      deliveryFeeKes: number;
+      estimatedDelivery: string;
+    }>;
+    subtotalKes: number;
+    totalDeliveryFeeKes: number;
+    totalPayableKes: number;
+  } | null>(null);
   const [result, setResult] = useState<{
     orderNumber: string;
     totalKes: number;
@@ -148,8 +160,41 @@ export function CheckoutPage() {
   } | null>(null);
 
   const idempotencyKey = useMemo(() => `chk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`, []);
-  const deliveryFee = county.toLowerCase() === 'nairobi' ? 350 : 600;
-  const totalKes = subtotalKes + deliveryFee;
+  const fallbackDeliveryFee = county.toLowerCase() === 'nairobi' ? 250 : 500;
+  const deliveryFee = quote ? quote.totalDeliveryFeeKes : fallbackDeliveryFee;
+  const totalKes = quote ? quote.totalPayableKes : subtotalKes + deliveryFee;
+
+  React.useEffect(() => {
+    if (!user || items.length === 0) {
+      setQuote(null);
+      return;
+    }
+    let cancelled = false;
+    apiFetch<{
+      groups: Array<{
+        sellerId: string;
+        sellerShopName: string;
+        subtotalKes: number;
+        deliveryFeeKes: number;
+        estimatedDelivery: string;
+      }>;
+      subtotalKes: number;
+      totalDeliveryFeeKes: number;
+      totalPayableKes: number;
+    }>('/api/checkout/quote', {
+      method: 'POST',
+      json: { county },
+    })
+      .then((res) => {
+        if (!cancelled) setQuote(res);
+      })
+      .catch(() => {
+        if (!cancelled) setQuote(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, county, items.length, subtotalKes]);
 
   if (!user) {
     return (
@@ -166,7 +211,7 @@ export function CheckoutPage() {
   if (result) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-16">
-        <div className="bg-white border border-[#DDD8CB] p-8 sm:p-10 space-y-5">
+        <div className="kladi-glass-medium rounded-2xl p-8 sm:p-10 space-y-5">
           <p className="text-[11px] uppercase tracking-[0.18em] text-[#5C655F]">Order Created</p>
           <h1 className="font-display text-4xl text-[#3A4B41]">Receipt #{result.orderNumber}</h1>
           <p className="text-sm text-[#222B26]">
@@ -176,7 +221,7 @@ export function CheckoutPage() {
           </p>
           <div className="bg-[#EFECE3] border border-[#DDD8CB] p-4 text-xs text-[#222B26] leading-relaxed">
             {result.notice ||
-              'IntaSend sandbox payment request recorded. Live M-Pesa STK Push activation requires IntaSend onboarding with KLADI final production website URL.'}
+              'Order recorded in sandbox mode. Open Orders to simulate payment verification, view your Delivery OTP, and test buyer protection.'}
           </div>
           <div className="flex gap-3 pt-2">
             <button
@@ -236,7 +281,7 @@ export function CheckoutPage() {
         Checkout
       </h1>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
-        <form onSubmit={handleSubmit} className="lg:col-span-7 bg-white border border-[#DDD8CB] p-6 sm:p-8 space-y-5">
+        <form onSubmit={handleSubmit} className="lg:col-span-7 kladi-glass-medium rounded-2xl p-6 sm:p-8 space-y-5">
           <h2 className="font-display text-2xl text-[#3A4B41]">Delivery Details (Kenya)</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -287,35 +332,38 @@ export function CheckoutPage() {
           </div>
 
           <div className="border-t border-[#DDD8CB] pt-5 space-y-3">
-            <h2 className="font-display text-2xl text-[#3A4B41]">Payment Method (IntaSend Adapter)</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setMethod('mpesa_stk')}
-                className={`p-3 text-left border text-sm ${
-                  method === 'mpesa_stk'
-                    ? 'border-[#3A4B41] bg-[#3A4B41]/5 font-medium'
-                    : 'border-[#DDD8CB]'
-                }`}
-              >
-                M-Pesa STK Push
-                <span className="block text-xs text-[#5C655F] font-normal">Kenya mobile money (sandbox ready)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setMethod('card')}
-                className={`p-3 text-left border text-sm ${
-                  method === 'card'
-                    ? 'border-[#3A4B41] bg-[#3A4B41]/5 font-medium'
-                    : 'border-[#DDD8CB]'
-                }`}
-              >
-                Debit / Credit Card
-                <span className="block text-xs text-[#5C655F] font-normal">Via IntaSend (sandbox ready)</span>
-              </button>
+            <h2 className="font-display text-2xl text-[#3A4B41]">Payment Method</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {(
+                [
+                  { id: 'mpesa_stk', title: 'M-Pesa STK Push', sub: 'Safaricom Daraja (Sandbox)' },
+                  { id: 'intasend', title: 'IntaSend Checkout', sub: 'Pending Provider Activation' },
+                  { id: 'bank_transfer', title: 'Bank Transfer', sub: 'Sandbox Reference Only' },
+                  { id: 'sandbox_mock', title: 'Sandbox Test Payment', sub: 'Test Paid / Failed Flow' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setMethod(opt.id)}
+                  className={`p-3 text-left border text-sm transition-colors ${
+                    method === opt.id
+                      ? 'border-[#3A4B41] bg-[#3A4B41]/5'
+                      : 'border-[#DDD8CB] bg-[#F7F5EF] hover:border-[#3A4B41]/60'
+                  }`}
+                >
+                  <div className="font-medium text-[#222B26]">{opt.title}</div>
+                  <span className="block text-xs text-[#5C655F] font-normal mt-0.5">{opt.sub}</span>
+                </button>
+              ))}
             </div>
-            <p className="text-xs text-[#5C655F]">
-              Live IntaSend settlement is disabled pending onboarding with KLADI’s final production website URL.
+            <p className="text-xs text-[#4A534E] bg-[#EFECE3] border border-[#DDD8CB] p-3 leading-relaxed rounded">
+              <strong>Secure Payment &amp; No Hidden Fees:</strong> KLADI never stores raw card numbers, CVVs, or
+              M-Pesa PINs on its servers. Payments are offloaded to PCI-DSS-compliant gateways or Safaricom Daraja STK
+              Push (with AVS, CVV, and 3D Secure required once card rails are activated). Buyers pay KES 0 in hidden
+              KLADI commission. Currently running in sandbox mode — see our{' '}
+              <Link to="/refunds" className="underline text-[#3A4B41] font-medium">Refund Policy</Link> and{' '}
+              <Link to="/terms" className="underline text-[#3A4B41] font-medium">Terms of Service</Link>.
             </p>
           </div>
 
@@ -328,7 +376,7 @@ export function CheckoutPage() {
           </button>
         </form>
 
-        <aside className="lg:col-span-5 bg-white border border-[#DDD8CB] p-6 h-fit space-y-4">
+        <aside className="lg:col-span-5 kladi-glass-medium rounded-2xl p-6 h-fit space-y-4">
           <h2 className="font-display text-2xl text-[#3A4B41]">Summary</h2>
           <div className="space-y-3 border-b border-[#DDD8CB] pb-4">
             {items.map((item) => (
@@ -340,6 +388,21 @@ export function CheckoutPage() {
               </div>
             ))}
           </div>
+          {quote && quote.groups.length > 0 && (
+            <div className="space-y-2 border-b border-[#DDD8CB] pb-3">
+              <p className="text-[11px] uppercase tracking-[0.12em] text-[#5C655F]">
+                Shipments by Seller ({quote.groups.length})
+              </p>
+              {quote.groups.map((g) => (
+                <div key={g.sellerId} className="flex justify-between text-xs text-[#222B26]">
+                  <span>
+                    {g.sellerShopName} · <span className="text-[#5C655F]">{g.estimatedDelivery}</span>
+                  </span>
+                  <span className="tabular-nums text-[#5C655F]">{formatKes(g.deliveryFeeKes)}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-[#5C655F]">Subtotal</span>
@@ -348,6 +411,10 @@ export function CheckoutPage() {
             <div className="flex justify-between">
               <span className="text-[#5C655F]">Delivery ({county})</span>
               <span className="tabular-nums">{formatKes(deliveryFee)}</span>
+            </div>
+            <div className="flex justify-between text-xs text-[#5C655F]">
+              <span>Buyer Platform Fee</span>
+              <span className="tabular-nums">{formatKes(0)}</span>
             </div>
             <div className="flex justify-between font-medium text-base text-[#3A4B41] border-t border-[#DDD8CB] pt-3">
               <span>Total</span>

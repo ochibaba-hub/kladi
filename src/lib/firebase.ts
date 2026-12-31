@@ -38,6 +38,7 @@ export const firebaseAuth = getAuth(app);
 // Explicitly pass the named Firestore database ID from firebase-applet-config.json
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null): FirestoreErrorInfo {
   const user = firebaseAuth.currentUser;
@@ -56,24 +57,29 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
 export async function signInWithGoogleFirebase() {
   const credential = await signInWithPopup(firebaseAuth, googleProvider);
   const user = credential.user;
-  const idToken = await user.getIdToken();
+  const idToken = await user.getIdToken(true);
 
-  // Best-effort Firestore profile sync — never block sign-in if Firestore rules/network reject
-  try {
-    const userRef = doc(db, 'users', user.uid);
-    const snap = await getDoc(userRef);
-    const displayName = (user.displayName || 'KLADI Member').slice(0, 80);
-    if (!snap.exists() && user.emailVerified) {
-      await setDoc(userRef, {
-        uid: user.uid,
-        displayName,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+  // Run Firestore profile sync strictly non-blocking so popup completion never hangs sign-in
+  void (async () => {
+    try {
+      const userRef = doc(db, 'users', user.uid);
+      const snap = await getDoc(userRef);
+      const displayName = (user.displayName || 'KLADI Member').slice(0, 80);
+      if (!snap.exists() && user.emailVerified) {
+        await setDoc(userRef, {
+          uid: user.uid,
+          displayName,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    } catch (err) {
+      console.warn(
+        'Firestore profile sync skipped after Google sign-in:',
+        handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`)
+      );
     }
-  } catch (err) {
-    console.warn('Firestore profile sync skipped after Google sign-in:', handleFirestoreError(err, OperationType.WRITE, `users/${user.uid}`));
-  }
+  })();
 
   return { user, idToken };
 }

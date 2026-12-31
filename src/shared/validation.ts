@@ -42,6 +42,8 @@ export const avatarIdentitySchema = z
         chinLength: unitSigned,
         cheekboneHeight: unitSigned,
         cheekFullness: unitSigned,
+        earShape: unitSigned.optional(),
+        faceShape: z.enum(['oval', 'round', 'square', 'heart', 'diamond', 'oblong']).optional(),
       })
       .strict(),
     eyes: z
@@ -95,6 +97,7 @@ export const avatarIdentitySchema = z
         eyeshadowIntensity: unit,
         eyeliner: unit,
         lipstickIntensity: unit,
+        complexion: z.enum(['matte', 'natural', 'dewy']).optional(),
       })
       .strict(),
     hair: z
@@ -112,12 +115,50 @@ export const avatarIdentitySchema = z
           'sleek_bun',
           'side_part',
           'bald',
+          'low_fade',
+          'mid_fade',
+          'high_fade',
+          'skin_fade',
+          'taper_fade',
+          'crew_cut',
+          'textured_crop',
+          'french_crop',
+          'curly_top',
+          'twists',
+          'two_strand_twists',
+          'starter_locs',
+          'short_dreadlocks',
+          'long_dreadlocks',
+          'cornrows',
+          'waves_360',
+          'slick_back',
+          'middle_part',
+          'mullet',
+          'textured_fringe',
+          'knotless_braids',
+          'cornrows_women',
+          'locs_women',
+          'twist_outs',
+          'natural_curls',
+          'bob_sleek',
+          'pixie_cut',
+          'layered_hair',
+          'ponytail_high',
+          'shoulder_length',
+          'protective_updo',
         ]),
-        length: z.number().min(0.5).max(1.6),
-        volume: z.number().min(0.5).max(1.5),
+        length: z.number().min(0.4).max(1.8),
+        volume: z.number().min(0.4).max(1.7),
         hairline: unitSigned,
         texture: z.enum(['straight', 'wavy', 'curly', 'coily']),
         colorHex: hexColorSchema,
+        density: z.number().min(0.2).max(1.5).optional(),
+        curlPattern: unit.optional(),
+        parting: z.enum(['none', 'middle', 'left', 'right']).optional(),
+        fadeHeight: unit.optional(),
+        profileStyle: z.enum(['taper', 'clean', 'full']).optional(),
+        highlightsEnabled: z.boolean().optional(),
+        highlightColorHex: hexColorSchema.optional(),
       })
       .strict(),
     beard: z
@@ -150,6 +191,11 @@ export const outfitConfigSchema = z
   .object({
     innerTop: z.enum(['tee', 'shirt', 'sweater', 'sport_top', 'none']),
     innerTopColor: hexColorSchema,
+    midLayer: z.enum(['none', 'hoodie', 'sweater', 'zip_track', 'shirt']).optional(),
+    midLayerColor: hexColorSchema.optional(),
+    midLayerMaterial: z
+      .enum(['auto', 'wool', 'leather', 'suede', 'denim', 'nylon', 'linen', 'satin', 'cotton', 'fleece', 'silk', 'polyester'])
+      .optional(),
     outerwear: z.enum(['none', 'varsity', 'hoodie', 'jacket', 'puffer', 'blazer', 'zip_track']),
     outerwearColor: hexColorSchema,
     outerwearSecondaryColor: hexColorSchema,
@@ -171,16 +217,34 @@ export const outfitConfigSchema = z
     headwearColor: hexColorSchema,
     bag: z.enum(['none', 'crossbody', 'tote']),
     bagColor: hexColorSchema,
+    ring: z.enum(['none', 'band', 'signet']).optional(),
+    belt: z.enum(['none', 'leather', 'braided']).optional(),
+    scarf: z.enum(['none', 'draped', 'wrapped']).optional(),
+    accessoryScale: z.number().min(0.6).max(1.5).optional(),
+    accessoryOffsetY: z.number().min(-0.08).max(0.08).optional(),
     tattoo: z.enum(['none', 'forearm_band', 'sleeve_geo']),
+    brandBadge: z.enum(['none', 'kladi', 'kld', 'nbi', 'savannah', 'atelier', 'custom']).optional(),
+    brandText: z.string().trim().max(12).optional(),
+    outerwearMaterial: z
+      .enum(['auto', 'wool', 'leather', 'suede', 'denim', 'nylon', 'linen', 'satin', 'cotton', 'fleece', 'silk', 'polyester'])
+      .optional(),
+    bottomMaterial: z
+      .enum(['auto', 'wool', 'leather', 'suede', 'denim', 'nylon', 'linen', 'satin', 'cotton', 'fleece', 'silk', 'polyester'])
+      .optional(),
+    clothingSize: z.enum(['XS', 'S', 'M', 'L', 'XL']).optional(),
+    fitEase: z.enum(['slim', 'regular', 'oversized']).optional(),
   })
   .strict();
 
 export const saveAvatarSchema = z.object({
   id: safeIdSchema.optional(),
   name: z.string().trim().min(1).max(48),
-  source: z.enum(['default', 'photo', 'custom', 'template']).default('custom'),
+  source: z.enum(['default', 'photo', 'custom', 'template', 'avaturn', 'external']).default('custom'),
   identityNotes: z.string().max(500).default(''),
   activeOutfitId: safeIdSchema.nullable().optional(),
+  externalProvider: z.enum(['avaturn', 'generic_photo_to_3d', 'local_parametric']).optional(),
+  externalAvatarId: z.string().max(128).nullable().optional(),
+  glbUrl: safeUrlSchema.nullable().optional(),
   identity: avatarIdentitySchema,
   lastOutfit: outfitConfigSchema,
 });
@@ -189,6 +253,34 @@ export const saveOutfitSchema = z.object({
   id: safeIdSchema.optional(),
   name: z.string().trim().min(1).max(48),
   outfit: outfitConfigSchema,
+});
+
+export const saveHairstyleSchema = z.object({
+  id: safeIdSchema.optional(),
+  name: z.string().trim().min(1).max(48),
+  isFavorite: z.boolean().optional(),
+  hair: avatarIdentitySchema.shape.hair,
+});
+
+export const avatarGenerateSchema = z.object({
+  frontBase64: z.string().min(64).max(5_500_000),
+  frontMimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  sideLeftBase64: z.string().min(64).max(5_500_000).optional(),
+  sideLeftMimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']).optional(),
+  sideRightBase64: z.string().min(64).max(5_500_000).optional(),
+  sideRightMimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']).optional(),
+  fullBodyBase64: z.string().min(64).max(5_500_000).optional(),
+  fullBodyMimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']).optional(),
+  bodyType: z.enum(['male', 'female']).default('male'),
+  telephoto: z.boolean().optional(),
+});
+
+export const tryOnGenerateSchema = z.object({
+  productId: z.string().trim().min(1).max(128),
+  personImageBase64: z.string().min(64).max(11_000_000),
+  personImageMimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  category: z.enum(['auto', 'tops', 'bottoms', 'one-pieces']).default('auto'),
+  mode: z.enum(['performance', 'balanced', 'quality']).default('balanced'),
 });
 
 export const registerSchema = z.object({
@@ -200,11 +292,16 @@ export const registerSchema = z.object({
     .trim()
     .optional()
     .refine((v) => !v || kenyaPhoneRegex.test(v), 'Enter a valid Kenyan phone number (e.g. 0712345678)'),
+  acceptedTerms: z.boolean().optional(),
+  ageConfirmed: z.boolean().optional(),
+  marketingOptIn: z.boolean().optional(),
+  turnstileToken: z.string().max(4096).optional(),
 });
 
 export const loginSchema = z.object({
   email: z.string().trim().email().max(160),
   password: z.string().min(1).max(128),
+  turnstileToken: z.string().max(4096).optional(),
 });
 
 export const forgotPasswordSchema = z.object({
@@ -250,6 +347,7 @@ export const stylistConfigSchema = z.object({
   voiceTone: z.enum(['refined', 'casual', 'direct', 'playful']).optional(),
   language: z.enum(['en', 'sw']).optional(),
   climateCity: z.string().trim().min(2).max(60).optional(),
+  voiceGender: z.enum(['female', 'male']).optional(),
 });
 
 export const stylistChatSchema = z.object({
@@ -257,6 +355,8 @@ export const stylistChatSchema = z.object({
   message: z.string().trim().min(1).max(2000),
   language: z.enum(['en', 'sw']).default('en'),
   incognito: z.boolean().default(false),
+  voiceMode: z.boolean().optional(),
+  voiceGender: z.enum(['female', 'male']).optional(),
   history: z
     .array(
       z.object({
@@ -266,8 +366,22 @@ export const stylistChatSchema = z.object({
     )
     .max(10)
     .optional(),
+  location: z
+    .object({
+      latitude: z.number().min(-90).max(90),
+      longitude: z.number().min(-180).max(180),
+      city: z.string().trim().max(80).optional(),
+    })
+    .optional(),
   imageBase64: z.string().max(4_500_000).optional(),
   imageMimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']).optional(),
+});
+
+export const stylistTtsSchema = z.object({
+  text: z.string().trim().min(1).max(1600),
+  voiceGender: z.enum(['female', 'male']).default('female'),
+  language: z.enum(['en', 'sw']).default('en'),
+  voiceName: z.enum(['Kore', 'Zephyr', 'Charon', 'Puck', 'Fenrir']).optional(),
 });
 
 export const sellerApplySchema = z.object({
@@ -316,7 +430,7 @@ export const orderCreateSchema = z.object({
   shippingPhoneKe: z.string().trim().regex(kenyaPhoneRegex, 'Enter a valid Kenyan phone number (07XX or +2547XX)'),
   shippingCounty: z.string().trim().min(2).max(60),
   shippingAddress: z.string().trim().min(5).max(240),
-  paymentMethod: z.enum(['mpesa_stk', 'card']).default('mpesa_stk'),
+  paymentMethod: z.enum(['mpesa_stk', 'intasend', 'bank_transfer', 'sandbox_mock']).default('mpesa_stk'),
 });
 
 export const refundRequestSchema = z.object({
@@ -340,6 +454,109 @@ export const payoutRequestSchema = z.object({
 export const reviewCreateSchema = z.object({
   rating: z.number().int().min(1).max(5),
   comment: z.string().trim().min(4).max(1000),
+});
+
+export const deliveryQuoteSchema = z.object({
+  county: z.string().trim().min(2).max(60),
+  town: z.string().trim().max(120).optional(),
+});
+
+export const sellerDeliveryConfigSchema = z.object({
+  countiesServed: z.array(z.string().trim().min(2).max(60)).min(1).max(47),
+  zones: z
+    .array(
+      z.object({
+        county: z.string().trim().min(2).max(60),
+        townOrZone: z.string().trim().max(80).optional(),
+        feeKes: z.number().min(0).max(50000),
+        estimatedDays: z.string().trim().min(1).max(60),
+      })
+    )
+    .max(60)
+    .default([]),
+  defaultFeeKes: z.number().min(0).max(50000),
+  sameDayAvailable: z.boolean().default(false),
+  nextDayAvailable: z.boolean().default(true),
+  collectionAvailable: z.boolean().default(false),
+  collectionInstructions: z.string().trim().max(300).default(''),
+  estimatedDeliveryTime: z.string().trim().min(2).max(80).default('1–3 business days'),
+});
+
+export const subOrderActionSchema = z.object({
+  action: z.enum([
+    'accept',
+    'reject',
+    'pack',
+    'ready_for_collection',
+    'dispatch',
+    'in_transit',
+    'out_for_delivery',
+    'delivery_failed',
+    'returned_to_seller',
+  ]),
+  reason: z.string().trim().max(400).optional(),
+  deliveryMethod: z
+    .enum(['boda_boda', 'local_driver', 'courier', 'self_delivery', 'collection', 'kladi_rider'])
+    .optional(),
+  riderName: z.string().trim().max(80).optional(),
+  riderPhone: z.string().trim().max(24).optional(),
+  courierCompany: z.string().trim().max(80).optional(),
+  trackingNumber: z.string().trim().max(80).optional(),
+  estimatedDeliveryDate: z.string().trim().max(60).optional(),
+  deliveryNotes: z.string().trim().max(400).optional(),
+});
+
+export const deliveryOtpVerifySchema = z.object({
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit delivery OTP.'),
+});
+
+export const disputeCreateSchema = z.object({
+  subOrderId: z.string().trim().min(1).max(128),
+  category: z.enum([
+    'never_arrived',
+    'never_dispatched',
+    'wrong_item',
+    'damaged_item',
+    'missing_items',
+    'significantly_different',
+    'suspected_fraud',
+    'other',
+  ]),
+  description: z.string().trim().min(10).max(1200),
+  evidence: z.array(z.string().trim().max(300)).max(8).default([]),
+});
+
+export const disputeEvidenceSchema = z.object({
+  note: z.string().trim().min(3).max(800).optional(),
+  evidence: z.array(z.string().trim().max(300)).max(6).default([]),
+});
+
+export const disputeResolveSchema = z.object({
+  resolution: z.enum([
+    'full_refund',
+    'partial_refund',
+    'release_seller_payout',
+    'return_and_refund',
+    'further_investigation',
+  ]),
+  refundAmountKes: z.number().min(0).max(10_000_000).optional(),
+  notes: z.string().trim().min(3).max(600),
+});
+
+export const platformSettingsUpdateSchema = z.object({
+  commissionRate: z.number().min(0).max(0.35).optional(),
+  inspectionWindowHours: z.number().int().min(1).max(336).optional(),
+  sellerAcceptanceDeadlineHours: z.number().int().min(1).max(168).optional(),
+  sellerDispatchDeadlineHours: z.number().int().min(1).max(720).optional(),
+  deliveryOtpExpiryHours: z.number().int().min(1).max(336).optional(),
+  defaultNairobiDeliveryKes: z.number().int().min(0).max(50000).optional(),
+  defaultOtherCountyDeliveryKes: z.number().int().min(0).max(50000).optional(),
+});
+
+export const sandboxPaymentSimulateSchema = z.object({
+  orderId: z.string().trim().min(1).max(128),
+  outcome: z.enum(['paid', 'failed']),
+  receiptRef: z.string().trim().max(64).optional(),
 });
 
 export function normalizeKenyaPhone(raw: string): string {

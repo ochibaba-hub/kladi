@@ -8,9 +8,22 @@ export interface AvatarTextureSet {
   woolAlbedo: THREE.CanvasTexture;
   woolBump: THREE.CanvasTexture;
   leatherBump: THREE.CanvasTexture;
+  leatherRough: THREE.CanvasTexture;
   twillBump: THREE.CanvasTexture;
+  denimAlbedo: THREE.CanvasTexture;
+  denimBump: THREE.CanvasTexture;
+  linenAlbedo: THREE.CanvasTexture;
+  linenBump: THREE.CanvasTexture;
+  nylonBump: THREE.CanvasTexture;
+  suedeBump: THREE.CanvasTexture;
+  cottonBump: THREE.CanvasTexture;
+  satinBump: THREE.CanvasTexture;
   ribKnitBump: THREE.CanvasTexture;
+  fleeceBump: THREE.CanvasTexture;
+  silkBump: THREE.CanvasTexture;
+  polyesterBump: THREE.CanvasTexture;
   hairBump: THREE.CanvasTexture;
+  sharedSet: Set<THREE.Texture>;
   dispose: () => void;
 }
 
@@ -316,88 +329,159 @@ export function createHairStrandBumpTexture(maxAniso: number): THREE.CanvasTextu
 }
 
 export function createRealisticEyeTexture(irisHex: string, maxAniso: number): THREE.CanvasTexture {
-  const size = 512;
+  // 2:1 equirectangular dimensions so the iris stays perfectly circular on SphereGeometry
+  const w = 1024;
+  const h = 512;
   const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
+  canvas.width = w;
+  canvas.height = h;
   const ctx = canvas.getContext('2d');
   if (ctx) {
-    const cx = size / 2;
-    const cy = size / 2;
-    // Warm natural sclera (not blinding pure white)
-    ctx.fillStyle = '#EFECE4';
-    ctx.fillRect(0, 0, size, size);
+    const cx = w / 2;
+    const cy = h / 2;
+    // Warm pinkish-ivory natural sclera inspired by anatomical eye diffuse references
+    ctx.fillStyle = '#EAE2DB';
+    ctx.fillRect(0, 0, w, h);
 
-    // Subtle scleral ambient shading around edge
-    const scleraShade = ctx.createRadialGradient(cx, cy, size * 0.18, cx, cy, size * 0.5);
-    scleraShade.addColorStop(0, 'rgba(240, 236, 226, 0.0)');
-    scleraShade.addColorStop(0.75, 'rgba(205, 188, 178, 0.25)');
-    scleraShade.addColorStop(1, 'rgba(148, 108, 98, 0.55)');
+    // Subtle warm vascular shading toward inner/outer canthus corners
+    const scleraShade = ctx.createRadialGradient(cx, cy, h * 0.16, cx, cy, w * 0.44);
+    scleraShade.addColorStop(0, 'rgba(244, 239, 234, 0.0)');
+    scleraShade.addColorStop(0.55, 'rgba(216, 188, 178, 0.22)');
+    scleraShade.addColorStop(0.84, 'rgba(176, 122, 114, 0.48)');
+    scleraShade.addColorStop(1, 'rgba(132, 74, 70, 0.72)');
     ctx.fillStyle = scleraShade;
-    ctx.fillRect(0, 0, size, size);
+    ctx.fillRect(0, 0, w, h);
 
-    // Fine scleral capillaries
+    // Fine branching scleral capillaries approaching from lateral & medial corners
     const rand = seededRand(91);
-    for (let i = 0; i < 18; i++) {
-      const ang = rand() * Math.PI * 2;
-      ctx.strokeStyle = 'rgba(165, 82, 78, 0.18)';
-      ctx.lineWidth = 1.2;
+    const drawVein = (
+      x0: number,
+      y0: number,
+      ang: number,
+      len: number,
+      width: number,
+      depth: number
+    ) => {
+      if (depth <= 0 || len < 10) return;
+      const mx = x0 + Math.cos(ang + (rand() - 0.5) * 0.35) * (len * 0.52);
+      const my = y0 + Math.sin(ang + (rand() - 0.5) * 0.35) * (len * 0.52);
+      const x1 = x0 + Math.cos(ang + (rand() - 0.5) * 0.2) * len;
+      const y1 = y0 + Math.sin(ang + (rand() - 0.5) * 0.2) * len;
+
+      ctx.strokeStyle =
+        depth >= 2 ? 'rgba(150, 56, 54, 0.24)' : 'rgba(156, 68, 66, 0.16)';
+      ctx.lineWidth = width;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(ang) * size * 0.45, cy + Math.sin(ang) * size * 0.45);
-      ctx.quadraticCurveTo(
-        cx + Math.cos(ang + 0.12) * size * 0.34,
-        cy + Math.sin(ang + 0.12) * size * 0.34,
-        cx + Math.cos(ang - 0.05) * size * 0.25,
-        cy + Math.sin(ang - 0.05) * size * 0.25
-      );
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(mx, my, x1, y1);
       ctx.stroke();
+
+      if (rand() > 0.35) {
+        drawVein(mx, my, ang + (rand() > 0.5 ? 0.38 : -0.38), len * 0.56, width * 0.65, depth - 1);
+      }
+      drawVein(x1, y1, ang + (rand() - 0.5) * 0.42, len * 0.68, width * 0.7, depth - 1);
+    };
+
+    for (let i = 0; i < 24; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const spreadY = (rand() - 0.5) * h * 0.62;
+      const startX = cx + side * (w * 0.22 + rand() * w * 0.14);
+      const startY = cy + spreadY;
+      const angToIris = Math.atan2(cy - startY, cx - startX);
+      drawVein(startX, startY, angToIris + (rand() - 0.5) * 0.28, 36 + rand() * 34, 1.4, 2);
     }
 
-    // Iris base with outer dark limbal ring
-    const irisR = size * 0.21;
-    const limbal = ctx.createRadialGradient(cx, cy, irisR * 0.72, cx, cy, irisR);
+    // Spherical-ratio corrected iris radii (rx === ry on 2:1 map produces a true circular iris)
+    const irisR = h * 0.195;
+
+    // Soft feathered outer limbal halo into sclera (eliminates sticker-edge look)
+    const limbalHalo = ctx.createRadialGradient(cx, cy, irisR * 0.88, cx, cy, irisR * 1.12);
+    limbalHalo.addColorStop(0, 'rgba(22, 18, 16, 0.45)');
+    limbalHalo.addColorStop(0.55, 'rgba(72, 62, 58, 0.18)');
+    limbalHalo.addColorStop(1, 'rgba(234, 226, 219, 0.0)');
+    ctx.fillStyle = limbalHalo;
+    ctx.beginPath();
+    ctx.arc(cx, cy, irisR * 1.12, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rich layered iris stroma base
     const baseColor = new THREE.Color(irisHex || '#3B281E');
-    const lighter = baseColor.clone().offsetHSL(0, 0.05, 0.16);
-    const darker = baseColor.clone().offsetHSL(0, 0, -0.22);
+    const innerRingColor = baseColor.clone().offsetHSL(0.02, 0.12, 0.14);
+    const outerRimColor = baseColor.clone().offsetHSL(0, -0.05, -0.24);
+    const amberHint = baseColor.clone().lerp(new THREE.Color('#B5894C'), 0.36);
 
-    limbal.addColorStop(0, `#${lighter.getHexString()}`);
-    limbal.addColorStop(0.68, `#${baseColor.getHexString()}`);
-    limbal.addColorStop(0.92, `#${darker.getHexString()}`);
-    limbal.addColorStop(1, '#120E0B');
+    const irisGrad = ctx.createRadialGradient(cx, cy, irisR * 0.24, cx, cy, irisR);
+    irisGrad.addColorStop(0, `#${amberHint.getHexString()}`);
+    irisGrad.addColorStop(0.32, `#${innerRingColor.getHexString()}`);
+    irisGrad.addColorStop(0.7, `#${baseColor.getHexString()}`);
+    irisGrad.addColorStop(0.92, `#${outerRimColor.getHexString()}`);
+    irisGrad.addColorStop(1, '#141110');
 
-    ctx.fillStyle = limbal;
+    ctx.fillStyle = irisGrad;
     ctx.beginPath();
     ctx.arc(cx, cy, irisR, 0, Math.PI * 2);
     ctx.fill();
 
-    // Radial iris fibers
-    for (let i = 0; i < 120; i++) {
-      const a = (i / 120) * Math.PI * 2;
-      const len = irisR * (0.45 + rand() * 0.48);
-      ctx.strokeStyle =
-        i % 2 === 0 ? 'rgba(255, 224, 180, 0.22)' : 'rgba(18, 12, 8, 0.28)';
-      ctx.lineWidth = 1.4;
+    // Dense wavy radial collagen fiber striations (modeled after eyel_d/eyer_d/kz_eyes_d)
+    for (let i = 0; i < 240; i++) {
+      const a = (i / 240) * Math.PI * 2 + (rand() - 0.5) * 0.02;
+      const rStart = irisR * (0.28 + rand() * 0.14);
+      const rEnd = irisR * (0.76 + rand() * 0.2);
+      const wobble = (rand() - 0.5) * 0.06;
+      const isHighlight = rand() > 0.42;
+      ctx.strokeStyle = isHighlight
+        ? `rgba(240, 224, 198, ${0.08 + rand() * 0.18})`
+        : `rgba(14, 10, 8, ${0.14 + rand() * 0.22})`;
+      ctx.lineWidth = 0.8 + rand() * 1.4;
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * irisR * 0.28, cy + Math.sin(a) * irisR * 0.28);
-      ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+      ctx.moveTo(cx + Math.cos(a) * rStart, cy + Math.sin(a) * rStart);
+      ctx.quadraticCurveTo(
+        cx + Math.cos(a + wobble) * ((rStart + rEnd) * 0.5),
+        cy + Math.sin(a + wobble) * ((rStart + rEnd) * 0.5),
+        cx + Math.cos(a + wobble * 0.4) * rEnd,
+        cy + Math.sin(a + wobble * 0.4) * rEnd
+      );
       ctx.stroke();
     }
 
-    // Crisp pupil
-    ctx.fillStyle = '#070606';
+    // Subtle collarette ring & organic dark crypt pockets around pupil
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + (rand() - 0.5) * 0.18;
+      const dr = irisR * (0.44 + rand() * 0.12);
+      ctx.fillStyle = 'rgba(16, 12, 10, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(
+        cx + Math.cos(a) * dr,
+        cy + Math.sin(a) * dr,
+        2.5 + rand() * 3.5,
+        5 + rand() * 5,
+        a,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+
+    // Deep feathered pupil
+    const pupilGrad = ctx.createRadialGradient(cx, cy, irisR * 0.26, cx, cy, irisR * 0.39);
+    pupilGrad.addColorStop(0, '#050404');
+    pupilGrad.addColorStop(0.82, '#070606');
+    pupilGrad.addColorStop(1, 'rgba(16, 10, 8, 0.0)');
+    ctx.fillStyle = pupilGrad;
     ctx.beginPath();
-    ctx.arc(cx, cy, irisR * 0.36, 0, Math.PI * 2);
+    ctx.arc(cx, cy, irisR * 0.39, 0, Math.PI * 2);
     ctx.fill();
 
-    // Soft specular studio catchlight
-    ctx.fillStyle = 'rgba(255, 252, 245, 0.85)';
+    // Soft studio window catchlight + subtle bottom bounce glint
+    ctx.fillStyle = 'rgba(255, 252, 245, 0.86)';
     ctx.beginPath();
-    ctx.ellipse(cx - irisR * 0.32, cy - irisR * 0.34, irisR * 0.14, irisR * 0.1, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(cx - irisR * 0.34, cy - irisR * 0.34, irisR * 0.15, irisR * 0.1, -0.5, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.fillStyle = 'rgba(255, 252, 245, 0.4)';
+    ctx.fillStyle = 'rgba(255, 250, 242, 0.38)';
     ctx.beginPath();
-    ctx.arc(cx + irisR * 0.26, cy + irisR * 0.28, irisR * 0.06, 0, Math.PI * 2);
+    ctx.arc(cx + irisR * 0.26, cy + irisR * 0.3, irisR * 0.055, 0, Math.PI * 2);
     ctx.fill();
   }
   const tex = new THREE.CanvasTexture(canvas);
@@ -407,15 +491,489 @@ export function createRealisticEyeTexture(irisHex: string, maxAniso: number): TH
   return tex;
 }
 
+export function createLeatherRoughTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 256;
+  const rand = seededRand(257);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#6c6c6c';
+    ctx.fillRect(0, 0, size, size);
+    for (let i = 0; i < 2000; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 1.4 + rand() * 3.0;
+      // Peaks of pebbles are shinier (darker roughness), creases are rougher (brighter)
+      const v = Math.floor(68 + rand() * 75);
+      const grad = ctx.createRadialGradient(x, y, 0.2, x, y, r);
+      grad.addColorStop(0, `rgb(${v},${v},${v})`);
+      grad.addColorStop(1, 'rgb(175,175,175)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  return configureRepeat(new THREE.CanvasTexture(canvas), 6, 6, false, maxAniso);
+}
+
+export function createDenimTextures(maxAniso: number): {
+  albedo: THREE.CanvasTexture;
+  bump: THREE.CanvasTexture;
+} {
+  const size = 256;
+  const rand = seededRand(314);
+  const aCanvas = document.createElement('canvas');
+  aCanvas.width = size;
+  aCanvas.height = size;
+  const aCtx = aCanvas.getContext('2d');
+
+  const bCanvas = document.createElement('canvas');
+  bCanvas.width = size;
+  bCanvas.height = size;
+  const bCtx = bCanvas.getContext('2d');
+
+  if (aCtx && bCtx) {
+    aCtx.fillStyle = '#cfd4dc';
+    aCtx.fillRect(0, 0, size, size);
+    bCtx.fillStyle = '#787878';
+    bCtx.fillRect(0, 0, size, size);
+
+    // Distinct diagonal denim twill ridges + white weft flecks
+    for (let i = -size; i < size * 2; i += 6) {
+      aCtx.strokeStyle = 'rgba(248, 250, 255, 0.42)';
+      aCtx.lineWidth = 1.8;
+      aCtx.beginPath();
+      aCtx.moveTo(i, 0);
+      aCtx.lineTo(i + size, size);
+      aCtx.stroke();
+
+      aCtx.strokeStyle = 'rgba(130, 140, 155, 0.42)';
+      aCtx.lineWidth = 1.8;
+      aCtx.beginPath();
+      aCtx.moveTo(i + 3, 0);
+      aCtx.lineTo(i + 3 + size, size);
+      aCtx.stroke();
+
+      bCtx.strokeStyle = 'rgba(225,225,225,0.7)';
+      bCtx.lineWidth = 2.2;
+      bCtx.beginPath();
+      bCtx.moveTo(i, 0);
+      bCtx.lineTo(i + size, size);
+      bCtx.stroke();
+
+      bCtx.strokeStyle = 'rgba(55,55,55,0.65)';
+      bCtx.lineWidth = 2;
+      bCtx.beginPath();
+      bCtx.moveTo(i + 3, 0);
+      bCtx.lineTo(i + 3 + size, size);
+      bCtx.stroke();
+    }
+
+    // Natural ring-spun vertical slub variation
+    for (let i = 0; i < 420; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const len = 10 + rand() * 34;
+      const shade = rand() > 0.45 ? 'rgba(255,255,255,0.22)' : 'rgba(95,105,120,0.2)';
+      aCtx.fillStyle = shade;
+      aCtx.fillRect(x, y, 1.5, len);
+      bCtx.fillStyle = rand() > 0.5 ? 'rgba(210,210,210,0.25)' : 'rgba(70,70,70,0.25)';
+      bCtx.fillRect(x, y, 1.5, len);
+    }
+  }
+
+  return {
+    albedo: configureRepeat(new THREE.CanvasTexture(aCanvas), 10, 10, true, maxAniso),
+    bump: configureRepeat(new THREE.CanvasTexture(bCanvas), 10, 10, false, maxAniso),
+  };
+}
+
+export function createLinenTextures(maxAniso: number): {
+  albedo: THREE.CanvasTexture;
+  bump: THREE.CanvasTexture;
+} {
+  const size = 256;
+  const rand = seededRand(512);
+  const aCanvas = document.createElement('canvas');
+  aCanvas.width = size;
+  aCanvas.height = size;
+  const aCtx = aCanvas.getContext('2d');
+
+  const bCanvas = document.createElement('canvas');
+  bCanvas.width = size;
+  bCanvas.height = size;
+  const bCtx = bCanvas.getContext('2d');
+
+  if (aCtx && bCtx) {
+    aCtx.fillStyle = '#e5e2db';
+    aCtx.fillRect(0, 0, size, size);
+    bCtx.fillStyle = '#7e7e7e';
+    bCtx.fillRect(0, 0, size, size);
+
+    // Loose organic cross-hatch warp & weft slubs
+    for (let y = 0; y < size; y += 5) {
+      const thick = 1 + rand() * 1.4;
+      const v = Math.floor(205 + rand() * 40);
+      aCtx.fillStyle = `rgba(${v},${v},${v},0.55)`;
+      aCtx.fillRect(0, y, size, thick);
+      const bv = Math.floor(110 + rand() * 90);
+      bCtx.fillStyle = `rgba(${bv},${bv},${bv},0.65)`;
+      bCtx.fillRect(0, y, size, thick);
+    }
+    for (let x = 0; x < size; x += 5) {
+      const thick = 1 + rand() * 1.4;
+      const v = Math.floor(195 + rand() * 45);
+      aCtx.fillStyle = `rgba(${v},${v},${v},0.48)`;
+      aCtx.fillRect(x, 0, thick, size);
+      const bv = Math.floor(95 + rand() * 95);
+      bCtx.fillStyle = `rgba(${bv},${bv},${bv},0.55)`;
+      bCtx.fillRect(x, 0, thick, size);
+    }
+  }
+
+  return {
+    albedo: configureRepeat(new THREE.CanvasTexture(aCanvas), 12, 12, true, maxAniso),
+    bump: configureRepeat(new THREE.CanvasTexture(bCanvas), 12, 12, false, maxAniso),
+  };
+}
+
+export function createNylonRipstopBumpTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#747474';
+    ctx.fillRect(0, 0, size, size);
+    // Crisp reinforcement ripstop grid
+    const cell = 16;
+    ctx.strokeStyle = '#d4d4d4';
+    ctx.lineWidth = 2;
+    for (let i = 0; i <= size; i += cell) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+    // Fine micro-weave inside grid cells
+    ctx.strokeStyle = 'rgba(155,155,155,0.4)';
+    ctx.lineWidth = 0.7;
+    for (let i = 2; i < size; i += 4) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, i);
+      ctx.lineTo(size, i);
+      ctx.stroke();
+    }
+  }
+  return configureRepeat(new THREE.CanvasTexture(canvas), 10, 10, false, maxAniso);
+}
+
+export function createSuedeBumpTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 256;
+  const rand = seededRand(619);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#787878';
+    ctx.fillRect(0, 0, size, size);
+    // Soft velvety brushed nap grain
+    for (let i = 0; i < 8500; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const v = Math.floor(82 + rand() * 105);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(x, y, 2, 1.5);
+    }
+  }
+  return configureRepeat(new THREE.CanvasTexture(canvas), 8, 8, false, maxAniso);
+}
+
+export function createCottonBumpTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 128;
+  const rand = seededRand(821);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y += 2) {
+      for (let x = 0; x < size; x += 2) {
+        const v = Math.floor(110 + ((x + y) % 4 === 0 ? 22 : -14) + (rand() - 0.5) * 16);
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+  }
+  return configureRepeat(new THREE.CanvasTexture(canvas), 16, 16, false, maxAniso);
+}
+
+export function createSatinBumpTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 256;
+  const rand = seededRand(933);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#828282';
+    ctx.fillRect(0, 0, size, size);
+    for (let y = 0; y < size; y++) {
+      const wave = Math.sin((y / size) * Math.PI * 2 * 24) * 10 + (rand() - 0.5) * 8;
+      const v = Math.max(95, Math.min(165, Math.floor(128 + wave)));
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(0, y, size, 1);
+    }
+  }
+  return configureRepeat(new THREE.CanvasTexture(canvas), 8, 8, false, maxAniso);
+}
+
+export type DecalVariant = 'crest' | 'wordmark' | 'monogram';
+
+/**
+ * Generates a crisp embroidered/woven/debossed brand patch decal texture.
+ * Note: Uses original KLADI / customizable monogram artwork (never copies trademarked logos).
+ */
+export function createBrandDecalTexture(
+  label: string,
+  variant: DecalVariant,
+  accentHex: string,
+  baseHex: string,
+  maxAniso: number
+): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const cleanLabel = (label || 'KLADI')
+    .replace(/[^a-zA-Z0-9 .&'-]/g, '')
+    .trim()
+    .toUpperCase()
+    .slice(0, 12) || 'KLADI';
+
+  if (ctx) {
+    ctx.clearRect(0, 0, size, size);
+
+    if (variant === 'crest') {
+      // Shield / varsity chenille crest patch with stitched border
+      ctx.fillStyle = baseHex || '#2B3830';
+      ctx.beginPath();
+      ctx.moveTo(128, 18);
+      ctx.lineTo(222, 46);
+      ctx.lineTo(206, 168);
+      ctx.quadraticCurveTo(174, 218, 128, 240);
+      ctx.quadraticCurveTo(82, 218, 50, 168);
+      ctx.lineTo(34, 46);
+      ctx.closePath();
+      ctx.fill();
+
+      // Double embroidered border
+      ctx.strokeStyle = accentHex || '#E6CFA7';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Bold varsity monogram letter
+      const mono = cleanLabel.length <= 3 ? cleanLabel : cleanLabel.slice(0, 1);
+      ctx.fillStyle = accentHex || '#E6CFA7';
+      ctx.font = `700 ${mono.length === 1 ? 124 : mono.length === 2 ? 84 : 62}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(mono, 128, 114);
+
+      // Sub wordmark inside crest
+      if (cleanLabel.length > 3) {
+        ctx.fillStyle = 'rgba(247,245,239,0.9)';
+        ctx.font = '600 22px system-ui, sans-serif';
+        ctx.fillText(cleanLabel.slice(0, 10), 128, 182);
+      }
+    } else if (variant === 'monogram') {
+      // Circular embossed seal / leather badge
+      ctx.fillStyle = baseHex || '#222B26';
+      ctx.beginPath();
+      ctx.arc(128, 128, 110, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = accentHex || '#E6CFA7';
+      ctx.lineWidth = 9;
+      ctx.stroke();
+
+      ctx.strokeStyle = accentHex || '#E6CFA7';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(128, 128, 92, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const mono = cleanLabel.slice(0, 3);
+      ctx.fillStyle = accentHex || '#E6CFA7';
+      ctx.font = `700 ${mono.length === 1 ? 112 : mono.length === 2 ? 82 : 60}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(mono, 128, 132);
+    } else {
+      // Crisp woven horizontal wordmark label
+      ctx.fillStyle = baseHex || '#1C221F';
+      ctx.fillRect(14, 72, 228, 112);
+
+      ctx.strokeStyle = accentHex || '#E6CFA7';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(20, 78, 216, 100);
+
+      // Diamond emblem dots
+      ctx.fillStyle = accentHex || '#E6CFA7';
+      ctx.fillRect(36, 122, 8, 8);
+      ctx.fillRect(212, 122, 8, 8);
+
+      ctx.fillStyle = accentHex || '#E6CFA7';
+      const fs = cleanLabel.length > 8 ? 28 : cleanLabel.length > 5 ? 36 : 44;
+      ctx.font = `700 ${fs}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cleanLabel, 128, 129);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createFleeceBumpTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 256;
+  const rand = seededRand(919);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#7e7e7e';
+    ctx.fillRect(0, 0, size, size);
+    // Soft plush looped fleece nap clusters
+    for (let i = 0; i < 4800; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      const r = 1.0 + rand() * 2.2;
+      const v = Math.floor(92 + rand() * 112);
+      ctx.fillStyle = `rgba(${v},${v},${v},0.42)`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  return configureRepeat(new THREE.CanvasTexture(canvas), 8, 8, false, maxAniso);
+}
+
+function createSilkBumpTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, size, size);
+    // Ultra-fine lustrous warp threads for natural directional silk sheen
+    for (let y = 0; y < size; y += 2) {
+      const v = y % 4 === 0 ? 136 : 120;
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(0, y, size, 1);
+    }
+    for (let x = 0; x < size; x += 6) {
+      ctx.fillStyle = 'rgba(146,146,146,0.22)';
+      ctx.fillRect(x, 0, 1, size);
+    }
+  }
+  return configureRepeat(new THREE.CanvasTexture(canvas), 10, 10, false, maxAniso);
+}
+
+function createPolyesterBumpTexture(maxAniso: number): THREE.CanvasTexture {
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#808080';
+    ctx.fillRect(0, 0, size, size);
+    // Tight crisp synthetic micro-grid cross-weave
+    for (let y = 0; y < size; y += 4) {
+      for (let x = 0; x < size; x += 4) {
+        const checker = ((x + y) / 4) % 2 === 0;
+        const v = checker ? 138 : 118;
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+  }
+  return configureRepeat(new THREE.CanvasTexture(canvas), 14, 14, false, maxAniso);
+}
+
 export function createAvatarTextureSet(maxAniso: number): AvatarTextureSet {
   const studioBg = createStudioBackgroundTexture(maxAniso);
   const contactShadow = createContactShadowTexture();
   const skin = createSkinDetailMaps(maxAniso);
   const wool = createWoolTextures(maxAniso);
   const leatherBump = createLeatherBumpTexture(maxAniso);
+  const leatherRough = createLeatherRoughTexture(maxAniso);
   const twillBump = createTwillBumpTexture(maxAniso);
+  const denim = createDenimTextures(maxAniso);
+  const linen = createLinenTextures(maxAniso);
+  const nylonBump = createNylonRipstopBumpTexture(maxAniso);
+  const suedeBump = createSuedeBumpTexture(maxAniso);
+  const cottonBump = createCottonBumpTexture(maxAniso);
+  const satinBump = createSatinBumpTexture(maxAniso);
   const ribKnitBump = createRibKnitBumpTexture(maxAniso);
+  const fleeceBump = createFleeceBumpTexture(maxAniso);
+  const silkBump = createSilkBumpTexture(maxAniso);
+  const polyesterBump = createPolyesterBumpTexture(maxAniso);
   const hairBump = createHairStrandBumpTexture(maxAniso);
+
+  const sharedSet = new Set<THREE.Texture>([
+    studioBg,
+    contactShadow,
+    skin.bump,
+    skin.rough,
+    wool.albedo,
+    wool.bump,
+    leatherBump,
+    leatherRough,
+    twillBump,
+    denim.albedo,
+    denim.bump,
+    linen.albedo,
+    linen.bump,
+    nylonBump,
+    suedeBump,
+    cottonBump,
+    satinBump,
+    ribKnitBump,
+    fleeceBump,
+    silkBump,
+    polyesterBump,
+    hairBump,
+  ]);
 
   return {
     studioBg,
@@ -425,20 +983,24 @@ export function createAvatarTextureSet(maxAniso: number): AvatarTextureSet {
     woolAlbedo: wool.albedo,
     woolBump: wool.bump,
     leatherBump,
+    leatherRough,
     twillBump,
+    denimAlbedo: denim.albedo,
+    denimBump: denim.bump,
+    linenAlbedo: linen.albedo,
+    linenBump: linen.bump,
+    nylonBump,
+    suedeBump,
+    cottonBump,
+    satinBump,
     ribKnitBump,
+    fleeceBump,
+    silkBump,
+    polyesterBump,
     hairBump,
+    sharedSet,
     dispose() {
-      studioBg.dispose();
-      contactShadow.dispose();
-      skin.bump.dispose();
-      skin.rough.dispose();
-      wool.albedo.dispose();
-      wool.bump.dispose();
-      leatherBump.dispose();
-      twillBump.dispose();
-      ribKnitBump.dispose();
-      hairBump.dispose();
+      sharedSet.forEach((t) => t.dispose());
     },
   };
 }

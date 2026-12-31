@@ -1,0 +1,2122 @@
+01. Broken Object Level Authorization (IDOR/BOLA)
+
+WHAT IT IS The app lets a logged-in user access another user’s records
+by changing an ID or reference. WHAT CAUSES IT Authorization is checked
+only in the UI, or the server verifies login but not
+ownership/permission for the requested object. POTENTIAL IMPACT
+Attackers may read, change, or delete other users’ private data. HOW TO
+PREVENT / FIX IT Enforce object-level authorization on every server-side
+request. Derive the user from the trusted session, check ownership/role
+before every read/write, use deny-by-default policies, and test
+cross-account access. — HIGH
+
+  Review every endpoint and server action that reads, updates, or
+  deletes a record. Add server-side object- level authorization so the
+  authenticated user can access only records they own or are explicitly
+  permitted to access. Do not trust IDs, user IDs, roles, or ownership
+  values supplied by the client. Use the authenticated session as the
+  source of identity. Add negative tests using two separate user
+  accounts to prove cross-account access is denied. Do not weaken
+  existing functionality.
+
+02. Broken Function Level Authorization
+
+WHAT IT IS Users can call admin or privileged functions that their role
+should not be allowed to use. WHAT CAUSES IT The frontend hides
+privileged buttons, but backend routes or server actions do not
+independently enforce roles/permissions. POTENTIAL IMPACT A normal
+account may perform administrative actions, change settings, manage
+users, or access restricted functions. HOW TO PREVENT / FIX IT Require
+server-side authorization for every privileged route/action. Centralize
+role/permission checks and default to deny. — CRITICAL
+
+  Audit all privileged routes, API endpoints, server actions, RPC
+  functions, and admin features. Enforce authorization on the server for
+  every sensitive action using the authenticated user’s trusted
+  role/permissions. Never rely on hidden UI elements or client-side
+  checks. Default to deny and add tests proving a normal user cannot
+  call admin functions directly.
+
+03. Missing Authentication on Sensitive Endpoints
+
+WHAT IT IS Sensitive endpoints work without proving who the caller is.
+WHAT CAUSES IT Developers expose internal routes, APIs, server actions,
+or functions without authentication middleware. POTENTIAL IMPACT
+Unauthenticated attackers may access data or perform protected actions.
+HOW TO PREVENT / FIX IT Require authentication on all non-public
+endpoints and explicitly document the small set of routes intended to be
+public. — CRITICAL
+
+  Inventory all routes, APIs, server actions, functions, and RPC
+  endpoints. Mark each as public or authenticated. Add server-side
+  authentication to every endpoint that handles user data or sensitive
+  actions. Fail closed when the session is missing or invalid. Add
+  automated tests confirming protected endpoints return an authorization
+  error to unauthenticated requests.
+
+04. Privilege Escalation
+
+WHAT IT IS A lower-privileged user can gain permissions intended for
+admins or other trusted roles. WHAT CAUSES IT Roles or permission fields
+can be changed by the client, mass-assigned, or insufficiently
+validated. POTENTIAL IMPACT An attacker may become an administrator or
+gain powerful account capabilities. HOW TO PREVENT / FIX IT Keep
+authorization data server-controlled. Restrict role changes to
+explicitly authorized admin workflows and validate transitions. —
+CRITICAL
+
+  Find every place where roles, permissions, account type, organization
+  membership, or privilege flags are created or updated. Make these
+  fields server-controlled and reject client attempts to set them unless
+  an explicitly authorized admin workflow permits it. Add tests proving
+  ordinary users cannot promote themselves or other accounts.
+
+05. Insecure Direct Database Access from Client
+
+WHAT IT IS The browser talks directly to database operations that are
+broader than the user’s actual permissions. WHAT CAUSES IT Database
+policies such as RLS are missing, incomplete, or bypassed while public
+client credentials can reach sensitive tables. POTENTIAL IMPACT Users
+may query or modify data outside their intended scope. HOW TO PREVENT /
+FIX IT Use strict database authorization policies, least-privilege
+client access, server-side operations for sensitive actions, and test
+policies with multiple identities. — CRITICAL
+
+  Audit every database table, view, storage bucket, RPC, and
+  client-accessible query. For systems such as Supabase, enable and
+  verify row-level security where appropriate. Create explicit
+  least-privilege policies for SELECT, INSERT, UPDATE, and DELETE. Move
+  highly privileged operations to trusted server code. Test with two
+  normal accounts and an unauthenticated client to confirm isolation.
+
+06. Exposed API Keys or Secrets in Frontend
+
+WHAT IT IS Private credentials are shipped in browser JavaScript, HTML,
+source maps, or public configuration. WHAT CAUSES IT Secrets are placed
+in client environment variables or hard-coded into frontend code.
+POTENTIAL IMPACT Anyone can extract and abuse the credential,
+potentially causing data access, charges, or account compromise. HOW TO
+PREVENT / FIX IT Keep secrets server-side only, rotate exposed keys, use
+restricted credentials, and proxy privileged third-party calls through
+trusted backend code. — CRITICAL
+
+  Scan the frontend source, built assets, environment configuration,
+  source maps, and repository for secrets. Remove all private API keys,
+  service-role keys, database credentials, signing secrets, and private
+  tokens from client-delivered code. Move privileged calls to
+  server-side code, rotate any exposed credential, and use
+  least-privilege scoped keys. Do not treat public client identifiers as
+  secrets.
+
+07. Hard-Coded Secrets in Source Code
+
+WHAT IT IS Passwords, tokens, signing keys, or credentials are embedded
+directly in application code or committed files. WHAT CAUSES IT
+Developers hard-code secrets for convenience or commit local environment
+files. POTENTIAL IMPACT Repository access, logs, builds, or leaks can
+expose credentials. HOW TO PREVENT / FIX IT Store secrets in a proper
+secret manager or protected environment variables, remove them from
+history where necessary, and rotate compromised values. — CRITICAL
+
+  Search the codebase and configuration for hard-coded passwords,
+  tokens, API secrets, private keys, database URLs with credentials, and
+  signing secrets. Replace them with protected server-side environment
+  variables or a secret manager. Ensure secret files are excluded from
+  version control. Rotate any credential that may have been committed or
+  exposed.
+
+08. SQL Injection
+
+WHAT IT IS Untrusted input changes the meaning of a SQL query. WHAT
+CAUSES IT Queries are built by concatenating user input instead of using
+parameterized statements or a safe ORM. POTENTIAL IMPACT Attackers may
+read, alter, or delete database data and sometimes bypass
+authentication. HOW TO PREVENT / FIX IT Use parameterized
+queries/prepared statements, safe ORM APIs, strict input handling, and
+least-privilege database accounts. — CRITICAL
+
+  Review every database query that includes user-controlled input.
+  Replace string concatenation and dynamic SQL with parameterized
+  queries, prepared statements, or safe ORM query builders. Where
+  dynamic identifiers are unavoidable, use strict allowlists. Add
+  injection-focused tests and ensure the application’s database account
+  has only the permissions it requires.
+
+09. NoSQL Injection
+
+WHAT IT IS User input changes the structure or operators of a NoSQL
+query. WHAT CAUSES IT Raw request objects or attacker-controlled
+operators are passed directly into database filters. POTENTIAL IMPACT
+Attackers may bypass filters, authentication, or access unintended
+records. HOW TO PREVENT / FIX IT Build queries from explicitly allowed
+fields, validate types, reject unexpected operators/objects, and use
+safe driver APIs. — HIGH
+
+  Audit all NoSQL queries and filters. Never pass raw request bodies,
+  query objects, or user-controlled operators directly to the database.
+  Construct filters from explicit allowed fields, validate expected
+  scalar types, reject unexpected keys/operators, and add tests for
+  operator injection and authentication/filter bypass.
+
+10. OS Command Injection
+
+WHAT IT IS User input becomes part of an operating-system command. WHAT
+CAUSES IT The app uses shell commands with concatenated filenames, URLs,
+options, or other user-controlled values. POTENTIAL IMPACT Attackers may
+execute commands on the server. HOW TO PREVENT / FIX IT Avoid shell
+execution when possible. Use safe library APIs; otherwise use argument
+arrays, strict allowlists, and a low-privilege runtime. — CRITICAL
+
+  Find all uses of shell execution, process spawning, system commands,
+  and command-line utilities. Replace them with native library APIs
+  where possible. If a process must be invoked, pass arguments as a
+  structured array without a shell, strictly allowlist acceptable
+  values, and run with minimum privileges. Add tests using hostile
+  metacharacters to confirm they are treated only as data.
+
+11. Server-Side Template Injection
+
+WHAT IT IS Attacker-controlled text is interpreted as template code on
+the server. WHAT CAUSES IT User input is inserted into a server-side
+template in an executable/template-expression context. POTENTIAL IMPACT
+Depending on the engine, attackers may access server data or execute
+dangerous operations. HOW TO PREVENT / FIX IT Never evaluate user
+content as template source. Use fixed templates and pass untrusted
+values only as escaped data. — CRITICAL
+
+  Review server-side template rendering. Ensure user-controlled content
+  is never compiled, evaluated, or treated as template source or
+  expressions. Use fixed templates and pass user values only as data
+  with the engine’s escaping enabled. Remove unsafe evaluation helpers
+  and add tests confirming template syntax submitted by users is
+  rendered as text.
+
+12. Cross-Site Scripting (Stored XSS)
+
+WHAT IT IS Malicious script-like content is saved by the app and later
+rendered to other users. WHAT CAUSES IT Stored user content is inserted
+into HTML without context-appropriate escaping or safe sanitization.
+POTENTIAL IMPACT Visitors may have actions performed in their browser
+context or sensitive information exposed. HOW TO PREVENT / FIX IT Prefer
+output encoding. Sanitize only where rich HTML is intentionally
+supported, use a proven sanitizer, and enforce a strong CSP as defense
+in depth. — HIGH
+
+  Identify all stored user-generated content such as comments, profiles,
+  posts, messages, filenames, and admin-visible fields. Render plain
+  text using framework-safe escaping. If rich HTML is required, sanitize
+  it with a maintained allowlist-based library before rendering. Avoid
+  unsafe HTML injection APIs and add stored- XSS regression tests. Add a
+  restrictive Content Security Policy as defense in depth.
+
+13. Cross-Site Scripting (Reflected XSS)
+
+WHAT IT IS Malicious input from a request is immediately reflected into
+a page in an executable context. WHAT CAUSES IT Query parameters,
+errors, search terms, or other request data are rendered without safe
+encoding. POTENTIAL IMPACT A crafted link can cause script execution in
+a victim’s browser. HOW TO PREVENT / FIX IT Use context-aware output
+encoding, safe framework rendering, and avoid unsafe HTML sinks. — HIGH
+
+  Trace all URL parameters, form values, error messages, and other
+  request data that are reflected into HTML. Ensure they are rendered
+  through the framework’s escaped text mechanisms and never inserted
+  with unsafe HTML APIs. Encode for the correct output context and add
+  regression tests using HTML/script-like payload strings.
+
+14. DOM-Based XSS
+
+WHAT IT IS Client-side JavaScript takes attacker-controlled data and
+writes it into a dangerous DOM sink. WHAT CAUSES IT Values from URLs,
+storage, messages, or APIs flow into innerHTML or similar unsafe browser
+APIs. POTENTIAL IMPACT Malicious links or data may trigger script
+execution in the browser. HOW TO PREVENT / FIX IT Use textContent/safe
+DOM APIs, sanitize intentionally allowed HTML, and validate message
+origins. — HIGH
+
+  Audit client-side data flows from location/search/hash, local storage,
+  postMessage, API responses, and user input into DOM sinks. Replace
+  innerHTML, outerHTML, document.write, and equivalent unsafe insertion
+  with textContent or safe framework rendering. Sanitize any
+  intentionally supported HTML and validate postMessage origins.
+
+15. Cross-Site Request Forgery (CSRF)
+
+WHAT IT IS A user’s browser can be tricked into sending an authenticated
+state-changing request from another site. WHAT CAUSES IT
+Cookie-authenticated state changes lack CSRF defenses and accept
+cross-site requests. POTENTIAL IMPACT Victims may unknowingly change
+account data or perform sensitive actions. HOW TO PREVENT / FIX IT Use
+SameSite cookies, CSRF tokens where needed, Origin/Referer validation,
+and never use GET for state changes. — HIGH
+
+  Review every state-changing request that relies on browser cookies for
+  authentication. Use SameSite=Lax or Strict where compatible, implement
+  robust CSRF tokens for requests that need cross-site cookie behavior,
+  validate Origin for sensitive actions, and ensure GET/HEAD never
+  change state. Add cross-site request tests.
+
+16. Weak Password Storage
+
+WHAT IT IS Passwords are stored in a form that is too easy to recover if
+the database leaks. WHAT CAUSES IT Plaintext, reversible encryption,
+fast hashes, or weak password-hashing parameters are used. POTENTIAL
+IMPACT A database breach can expose users’ passwords and reused
+credentials. HOW TO PREVENT / FIX IT Use a modern password hashing
+function such as Argon2id or a well-configured bcrypt/scrypt
+implementation with unique salts. — CRITICAL
+
+  Inspect password storage and authentication code. Ensure passwords are
+  never stored plaintext or with reversible encryption. Use a maintained
+  password-hashing library with Argon2id where supported, or a properly
+  configured adaptive alternative such as bcrypt. Use per-password
+  salts, safe parameters, constant- time verification through the
+  library, and provide a migration path for legacy hashes.
+
+17. Weak Password Policy / Credential Abuse Exposure
+
+WHAT IT IS The app makes account takeover easier by allowing very weak
+credentials or failing to defend against common credential abuse. WHAT
+CAUSES IT Poor password controls, no breached-password screening, and
+weak login protections. POTENTIAL IMPACT Attackers have an easier time
+taking over accounts with guessed or reused credentials. HOW TO PREVENT
+/ FIX IT Allow long passphrases, block known compromised passwords where
+practical, support password managers, and combine with rate
+limiting/MFA. — MEDIUM
+
+  Review password creation and reset rules. Support long passphrases and
+  password managers, reject known compromised passwords where a
+  reputable privacy-preserving service/library is available, avoid
+  arbitrary composition rules that reduce usability, and combine the
+  policy with login rate limiting and optional/required MFA for
+  sensitive accounts.
+
+18. Missing Multi-Factor Authentication for Sensitive Accounts
+
+WHAT IT IS High-impact accounts rely on a single authentication factor.
+WHAT CAUSES IT Admin, financial, developer, or other sensitive accounts
+have no MFA option or requirement. POTENTIAL IMPACT A stolen password
+alone may be enough for account takeover. HOW TO PREVENT / FIX IT
+Support phishing-resistant MFA where possible and require MFA for
+privileged accounts. — HIGH
+
+  Add MFA support for privileged and high-risk accounts using a
+  maintained authentication provider/library. Prefer phishing-resistant
+  methods such as passkeys/WebAuthn where practical. Require MFA for
+  administrative roles, secure enrollment and recovery, and ensure MFA
+  checks are enforced server-side rather than only in the UI.
+
+19. Session Fixation
+
+WHAT IT IS An attacker can cause a victim to authenticate using a
+session identifier the attacker already knows. WHAT CAUSES IT The
+session ID is not regenerated after login or privilege changes.
+POTENTIAL IMPACT The attacker may reuse the known session to access the
+authenticated account. HOW TO PREVENT / FIX IT Rotate session
+identifiers after authentication and privilege changes; invalidate
+pre-authentication sessions. — HIGH
+
+  Review session lifecycle handling. Regenerate or rotate the session
+  identifier immediately after successful authentication, MFA
+  completion, privilege elevation, and other trust-level changes.
+  Invalidate obsolete session IDs and add tests proving a pre-login
+  session token cannot be reused as the authenticated session.
+
+20. Session Hijacking Exposure
+
+WHAT IT IS Session tokens are easier to steal or reuse than they should
+be. WHAT CAUSES IT Tokens are exposed to JavaScript unnecessarily, sent
+insecurely, logged, leaked in URLs, or have excessive lifetime.
+POTENTIAL IMPACT A stolen token may allow account takeover. HOW TO
+PREVENT / FIX IT Use Secure, HttpOnly, SameSite cookies where
+appropriate, TLS, short reasonable lifetimes, rotation, revocation, and
+no tokens in URLs/logs. — HIGH
+
+  Audit how session tokens are created, stored, transmitted, logged,
+  refreshed, and revoked. For browser sessions, prefer Secure, HttpOnly,
+  appropriately SameSite cookies. Never place session tokens in URLs or
+  logs. Use reasonable expiry, rotate tokens after sensitive events,
+  support logout/revocation, and require HTTPS.
+
+21. JWT Signature Verification Errors
+
+WHAT IT IS The application accepts a JWT without correctly verifying
+that it was signed by a trusted issuer. WHAT CAUSES IT Signature
+verification is disabled, algorithms are misconfigured, or untrusted
+keys/claims are accepted. POTENTIAL IMPACT Attackers may forge
+identities or privileges. HOW TO PREVENT / FIX IT Use a maintained JWT
+library, pin expected algorithms, verify signature, issuer, audience,
+expiry, and required claims. — CRITICAL
+
+  Audit every JWT verification path. Use a maintained library and
+  require cryptographic signature verification. Explicitly allow only
+  the intended algorithm(s), trusted signing key(s), issuer, audience,
+  expiration, and required claims. Reject unsigned tokens, unexpected
+  algorithms, invalid keys, expired tokens, and malformed claims. Add
+  negative verification tests.
+
+22. JWT Claims Trusted Without Authorization
+
+WHAT IT IS The server treats token claims as sufficient permission
+without applying current application authorization rules. WHAT CAUSES IT
+Roles, tenant IDs, or permissions in tokens are stale, overly trusted,
+or accepted from untrusted sources. POTENTIAL IMPACT Users may retain or
+gain access they should not have. HOW TO PREVENT / FIX IT Verify trusted
+claims and still apply server-side authorization for the requested
+resource/action; keep sensitive authorization state current. — HIGH
+
+  Review how JWT claims such as role, user ID, organization ID, and
+  permissions are used. Verify claims only from a trusted issuer, then
+  enforce current server-side authorization for each requested
+  resource/action. Do not let client-provided or unverified claims
+  control access. Define how role changes and revocation take effect.
+
+23. OAuth Redirect URI Weakness
+
+WHAT IT IS An OAuth flow can redirect authorization results to an
+attacker-controlled or unintended destination. WHAT CAUSES IT Redirect
+URIs are matched loosely, dynamically accepted, or built from user
+input. POTENTIAL IMPACT Authorization codes or tokens may be exposed to
+an attacker-controlled endpoint. HOW TO PREVENT / FIX IT Use exact
+registered redirect URIs and strict provider configuration; never accept
+arbitrary redirect destinations. — HIGH
+
+  Audit OAuth/OIDC redirect handling. Use an exact allowlist of
+  registered redirect URIs and require exact matching. Never construct
+  callback destinations from untrusted input or accept arbitrary
+  domains/subdomains. Validate state and PKCE where applicable, and add
+  tests proving modified redirect_uri values are rejected.
+
+24. OAuth State/PKCE Validation Missing
+
+WHAT IT IS OAuth login lacks protections that bind the authorization
+response to the initiating browser/client. WHAT CAUSES IT The app omits
+or incorrectly validates state and, for applicable public clients, PKCE.
+POTENTIAL IMPACT Login CSRF, authorization response mix-ups, or code
+interception risks increase. HOW TO PREVENT / FIX IT Generate
+unpredictable state, validate it once, use PKCE with S256 where
+applicable, and follow the provider/library’s secure flow. — HIGH
+
+  Review OAuth/OIDC login flows. Generate a cryptographically random
+  state value per authorization attempt, bind it to the initiating
+  session, verify it exactly once on callback, and reject
+  missing/mismatched values. For applicable clients, implement PKCE
+  using S256 and verify the code verifier correctly. Prefer the official
+  provider SDK/library.
+
+25. Account Enumeration
+
+WHAT IT IS The app reveals whether a username, email, or account exists.
+WHAT CAUSES IT Login, registration, password reset, or invitation
+responses differ in text, status, or timing. POTENTIAL IMPACT Attackers
+can build lists of valid accounts for targeted attacks. HOW TO PREVENT /
+FIX IT Use consistent public responses and reasonable timing while still
+logging detailed internal outcomes. — MEDIUM
+
+  Review login, signup, password reset, invitation, and account recovery
+  responses. Make public messages and status behavior consistent whether
+  an account exists or not, without breaking legitimate UX. Avoid
+  exposing existence through API error details. Keep precise reasons
+  only in protected server logs and add enumeration tests.
+
+26. Brute-Force Login Protection Missing
+
+WHAT IT IS Attackers can make large numbers of authentication attempts
+without meaningful resistance. WHAT CAUSES IT No rate limiting,
+progressive delays, anomaly controls, or MFA protection exists.
+POTENTIAL IMPACT Passwords are easier to guess or test at scale. HOW TO
+PREVENT / FIX IT Rate-limit by multiple signals, add progressive
+delays/risk controls, protect against distributed abuse, and avoid
+permanent lockouts that enable denial of service. — HIGH
+
+  Add server-side abuse protection to authentication endpoints.
+  Rate-limit login attempts using a combination of account and
+  network/device signals, introduce progressive delays or risk-based
+  challenges, and return non-enumerating errors. Avoid simple permanent
+  account lockouts that attackers can abuse for denial of service. Log
+  and alert on sustained attacks.
+
+27. Password Reset Token Weakness
+
+WHAT IT IS Password reset tokens can be guessed, reused, leaked, or
+remain valid too long. WHAT CAUSES IT Tokens have low entropy, are
+stored insecurely, are not single-use, or are not invalidated after
+reset. POTENTIAL IMPACT Attackers may reset another user’s password. HOW
+TO PREVENT / FIX IT Use cryptographically random, short-lived,
+single-use tokens, store only safe representations, and invalidate
+sessions as appropriate after reset. — CRITICAL
+
+  Audit the password-reset flow. Generate reset tokens with a
+  cryptographically secure random generator and sufficient entropy. Make
+  them short-lived and single-use, store a hashed representation where
+  practical, invalidate them immediately after successful use, prevent
+  account enumeration, and invalidate or review existing sessions after
+  a password change.
+
+28. Email Verification Bypass
+
+WHAT IT IS A user can obtain verified-account privileges without
+actually proving control of the email address. WHAT CAUSES IT
+Verification state can be client-controlled, tokens are weak/reusable,
+or protected features do not check verified status. POTENTIAL IMPACT
+Attackers may create trusted-looking or privileged accounts using
+addresses they do not control. HOW TO PREVENT / FIX IT Keep verification
+state server-controlled and use secure, expiring, single-use
+verification tokens. — HIGH
+
+  Review email verification end to end. Keep the verified flag
+  server-controlled, use cryptographically random expiring single-use
+  verification tokens, bind them to the intended account/address, and
+  enforce verified-email requirements on the server for features that
+  depend on verification. Add tests for token reuse and client-side flag
+  tampering.
+
+29. Insecure ‘Remember Me’ Tokens
+
+WHAT IT IS Long-lived login tokens can be stolen, predicted, or reused
+indefinitely. WHAT CAUSES IT Persistent tokens are weak, stored
+plaintext server-side, never rotated, or not revocable. POTENTIAL IMPACT
+A stolen persistent token may provide long-term account access. HOW TO
+PREVENT / FIX IT Use high-entropy tokens, store hashed token values,
+rotate on use, expire them, support revocation, and bind carefully to
+account/session state. — HIGH
+
+  Audit persistent login or ‘remember me’ functionality. Use
+  cryptographically random high-entropy tokens, store only hashed token
+  values server-side where practical, rotate tokens after successful
+  use, set reasonable expiration, revoke them on
+  logout/password/security changes, and never expose them in URLs or
+  logs.
+
+30. Insecure Cookie Attributes
+
+WHAT IT IS Authentication or sensitive cookies lack browser protections.
+WHAT CAUSES IT Secure, HttpOnly, or appropriate SameSite attributes are
+missing or cookie scope is unnecessarily broad. POTENTIAL IMPACT Cookies
+are more exposed to interception, scripts, or cross-site requests. HOW
+TO PREVENT / FIX IT Set Secure and HttpOnly for session cookies, choose
+appropriate SameSite, minimize Domain/Path scope, and use HTTPS. — HIGH
+
+  Audit all cookies. For authentication/session cookies, set Secure and
+  HttpOnly, choose the strictest compatible SameSite value, and minimize
+  Domain and Path scope. Do not store sensitive secrets in script-
+  readable cookies unless the design explicitly requires it. Ensure
+  production uses HTTPS and add automated cookie-attribute checks.
+
+31. CORS Misconfiguration
+
+WHAT IT IS The server allows untrusted websites to make browser requests
+that should be restricted. WHAT CAUSES IT Origins are reflected blindly,
+wildcards are used with sensitive data, or credentials are allowed too
+broadly. POTENTIAL IMPACT A malicious site may interact with
+authenticated APIs or read data when browser credentials are included.
+HOW TO PREVENT / FIX IT Use a strict allowlist of trusted origins, never
+reflect arbitrary origins, and enable credentials only where required. —
+HIGH
+
+  Audit CORS configuration on every API. Define an explicit allowlist of
+  trusted origins, methods, and headers. Never blindly reflect the
+  Origin header. Do not combine permissive origins with credentialed
+  requests. Enable Access-Control-Allow-Credentials only where required
+  and add tests proving untrusted origins cannot read protected
+  responses.
+
+32. Missing or Weak Content Security Policy
+
+WHAT IT IS The browser has little defense in depth against injected
+scripts or unsafe content sources. WHAT CAUSES IT CSP is absent or uses
+overly broad sources such as unsafe-inline/unsafe-eval without
+necessity. POTENTIAL IMPACT XSS and third-party script compromise can
+have greater impact. HOW TO PREVENT / FIX IT Deploy a restrictive CSP
+tailored to the app, preferably using nonces/hashes for scripts, and
+test in report-only mode before enforcement. — MEDIUM
+
+  Create or tighten the application’s Content-Security-Policy. Restrict
+  default-src and explicitly define script-src, style-src, img-src,
+  connect-src, frame-ancestors, object-src, and base-uri as needed.
+  Prefer nonces or hashes over unsafe-inline, avoid unsafe-eval, and
+  remove unnecessary third-party origins. Roll out with Report-Only
+  first if needed, then enforce.
+
+33. Clickjacking
+
+WHAT IT IS An attacker can embed the app in a frame and trick a user
+into clicking hidden or disguised controls. WHAT CAUSES IT The
+application does not restrict framing. POTENTIAL IMPACT Users may
+unknowingly trigger sensitive actions. HOW TO PREVENT / FIX IT Use CSP
+frame-ancestors and, for legacy support where needed, X-Frame-Options. —
+MEDIUM
+
+  Prevent unauthorized framing of sensitive pages. Add a
+  Content-Security-Policy frame-ancestors directive allowing only
+  required origins, normally ‘none’ or ‘self’. Add X-Frame-Options for
+  legacy compatibility where appropriate. Verify legitimate embedding
+  use cases before restricting and test that untrusted sites cannot
+  frame the app.
+
+34. Open Redirect
+
+WHAT IT IS The application redirects users to attacker-chosen external
+URLs. WHAT CAUSES IT Redirect destinations are taken directly from query
+parameters or user input. POTENTIAL IMPACT Attackers can abuse trusted
+links for phishing or authorization-flow problems. HOW TO PREVENT / FIX
+IT Use relative internal destinations or a strict allowlist; never
+redirect directly to arbitrary user-supplied URLs. — MEDIUM
+
+  Find all redirect, returnUrl, next, callback, and continue parameters.
+  Prefer internal relative paths. If external redirects are genuinely
+  required, validate destinations against an exact allowlist of trusted
+  schemes and hosts. Reject protocol-relative URLs, encoded bypasses,
+  and unexpected schemes. Add redirect validation tests.
+
+35. Server-Side Request Forgery (SSRF)
+
+WHAT IT IS The server fetches a URL chosen by a user, allowing access to
+destinations the user could not reach directly. WHAT CAUSES IT URL
+fetchers, webhooks, image importers, previews, or integrations accept
+arbitrary destinations without network restrictions. POTENTIAL IMPACT
+Attackers may reach internal services, cloud metadata, or sensitive
+network resources. HOW TO PREVENT / FIX IT Allowlist destinations where
+possible, block private/link-local/loopback ranges after DNS resolution,
+restrict protocols, control redirects, and isolate outbound networking.
+— CRITICAL
+
+  Audit every server-side URL fetch feature, including imports,
+  previews, webhooks, callbacks, image fetchers, and integrations.
+  Prefer explicit destination allowlists. Otherwise restrict schemes to
+  required protocols, resolve and block
+  private/loopback/link-local/internal addresses, re-check after
+  redirects/DNS resolution, set timeouts/size limits, and use outbound
+  network controls. Add SSRF regression tests.
+
+36. Path Traversal
+
+WHAT IT IS User input manipulates a file path to access files outside
+the intended directory. WHAT CAUSES IT Filenames or paths are
+concatenated without canonicalization and containment checks. POTENTIAL
+IMPACT Attackers may read or overwrite sensitive files. HOW TO PREVENT /
+FIX IT Use generated identifiers, safe storage APIs, canonicalize paths,
+and verify the final path remains inside the allowed base directory. —
+HIGH
+
+  Audit all file read/write/download paths. Avoid using user input as
+  filesystem paths; map public IDs to server-controlled filenames
+  instead. Where paths are necessary, canonicalize the final path and
+  verify it remains within the intended base directory. Reject absolute
+  paths and traversal sequences and add regression tests.
+
+37. Local File Inclusion / Unsafe File Loading
+
+WHAT IT IS The app loads local files or modules based on user-controlled
+values. WHAT CAUSES IT Dynamic include/template/file-loading functions
+receive untrusted paths. POTENTIAL IMPACT Sensitive files may be
+disclosed or unsafe content executed depending on the runtime. HOW TO
+PREVENT / FIX IT Use fixed mappings/allowlists instead of
+user-controlled paths and remove dynamic include behavior. — HIGH
+
+  Find dynamic file inclusion, template selection, module loading, and
+  file-serving logic. Replace user- controlled filesystem references
+  with fixed server-side mappings or strict allowlists. Ensure resolved
+  files stay inside approved directories and cannot select
+  executable/configuration files. Add negative tests for traversal and
+  unexpected file types.
+
+38. Unrestricted File Upload
+
+WHAT IT IS Users can upload files that the application treats as
+executable or otherwise dangerous. WHAT CAUSES IT The server trusts
+extensions/MIME types, stores uploads in executable locations, or lacks
+content and size restrictions. POTENTIAL IMPACT Uploads may lead to
+malware hosting, code execution, XSS, storage abuse, or data exposure.
+HOW TO PREVENT / FIX IT Allow only necessary file types, validate
+content, rename files, store outside executable web roots, limit size,
+and serve with safe headers. — CRITICAL
+
+  Harden every file-upload feature. Define an allowlist of required file
+  types, verify actual content rather than trusting extension or client
+  MIME type, generate server-side filenames, enforce size/count limits,
+  store uploads outside executable application paths, and serve them
+  with safe Content-Type and Content- Disposition headers. Add malware
+  scanning where risk warrants it.
+
+39. File Upload Content-Type Confusion
+
+WHAT IT IS A file is validated or served as one type but interpreted by
+the browser or downstream system as another. WHAT CAUSES IT The app
+trusts MIME headers/extensions or allows browser content sniffing.
+POTENTIAL IMPACT Uploaded content may execute in a browser or bypass
+validation. HOW TO PREVENT / FIX IT Validate actual file format, set
+explicit response Content-Type, use nosniff, and force download when
+active content is not intended. — HIGH
+
+  Audit uploaded-file validation and serving. Detect the actual
+  permitted file format using trusted parsing/magic checks, not only
+  extensions or client MIME values. When serving files, set an explicit
+  safe Content-Type, X-Content-Type-Options: nosniff, and
+  Content-Disposition: attachment for content that should not render
+  inline.
+
+40. Insecure File Permissions / Public Storage
+
+WHAT IT IS Sensitive files are accessible to users or the public because
+storage permissions are too broad. WHAT CAUSES IT Cloud buckets, object
+storage, directories, or generated links default to public or have weak
+policies. POTENTIAL IMPACT Private documents, videos, backups, or user
+uploads may leak. HOW TO PREVENT / FIX IT Make storage private by
+default, authorize every access, use short-lived signed URLs where
+appropriate, and audit bucket policies. — HIGH
+
+  Audit every storage bucket, object container, upload directory, and
+  file-delivery path. Make sensitive storage private by default. Enforce
+  access based on the authenticated user’s permissions and use
+  short-lived signed URLs only when needed. Remove public listing/read
+  policies that are not intentional and test cross- user file access.
+
+41. Mass Assignment
+
+WHAT IT IS Attackers can set fields that the UI never intended them to
+control. WHAT CAUSES IT The backend binds entire request objects
+directly to database models or update operations. POTENTIAL IMPACT Users
+may change roles, ownership, prices, status flags, balances, or other
+protected fields. HOW TO PREVENT / FIX IT Explicitly allowlist writable
+fields for each operation and keep sensitive fields server-controlled. —
+HIGH
+
+  Review create/update endpoints and server actions for mass assignment.
+  Never spread or directly bind an entire request body into a database
+  model. Define an explicit allowlist of writable fields for each
+  operation. Keep ownership, roles, permissions, prices, balances,
+  verification flags, and workflow status server-controlled. Add tests
+  for unexpected protected fields.
+
+42. Parameter Tampering
+
+WHAT IT IS The server trusts values from the browser that should be
+calculated or controlled server-side. WHAT CAUSES IT Prices, discounts,
+user IDs, plan names, permissions, quantities, or workflow states are
+accepted directly from client requests. POTENTIAL IMPACT Attackers may
+manipulate transactions or application state. HOW TO PREVENT / FIX IT
+Treat client values as untrusted; derive security- and money-sensitive
+values from server-side records and validated rules. — HIGH
+
+  Identify client-supplied values that affect authorization, ownership,
+  pricing, discounts, entitlements, account state, or workflow
+  transitions. Recalculate or retrieve these values from trusted
+  server-side data instead of trusting the request. Validate allowed
+  transitions and add tampering tests that modify hidden fields and API
+  payloads.
+
+43. Business Logic Abuse
+
+WHAT IT IS A user follows technically valid requests in an unintended
+sequence to gain an unfair or unauthorized result. WHAT CAUSES IT
+Security is implemented per endpoint but not across the full business
+workflow. POTENTIAL IMPACT Attackers may bypass limits, duplicate
+benefits, skip required steps, or manipulate transactions. HOW TO
+PREVENT / FIX IT Model allowed workflow states and invariants
+server-side, validate transitions, and test abuse cases rather than only
+malformed input. — HIGH
+
+  Map the application’s critical workflows as explicit states and
+  invariants. For purchases, subscriptions, invitations, approvals,
+  credits, bookings, rewards, and similar flows, enforce allowed
+  transitions on the server and make important operations idempotent.
+  Add abuse-case tests for skipping steps, repeating actions, reordering
+  requests, and manipulating state.
+
+44. Race Condition / Double Submission
+
+WHAT IT IS Two or more concurrent requests cause an operation to happen
+more than once or violate an invariant. WHAT CAUSES IT Critical
+operations lack transactions, locking, idempotency, or unique
+constraints. POTENTIAL IMPACT Users may receive duplicate credits,
+orders, bookings, withdrawals, or other unintended results. HOW TO
+PREVENT / FIX IT Use database transactions/constraints, atomic
+operations, idempotency keys, and concurrency-safe state changes. — HIGH
+
+  Review money, inventory, booking, quota, invitation, credit, and other
+  one-time operations for concurrency issues. Use atomic database
+  operations, transactions, unique constraints, or appropriate locking.
+  Add idempotency keys for retryable requests and test simultaneous
+  duplicate submissions to prove the invariant holds.
+
+45. Missing Rate Limiting on Sensitive APIs
+
+WHAT IT IS An endpoint can be called excessively without controls. WHAT
+CAUSES IT No server-side quotas exist for expensive, sensitive, or
+abuse-prone operations. POTENTIAL IMPACT Attackers may brute force,
+scrape, spam, cause excessive costs, or degrade service. HOW TO PREVENT
+/ FIX IT Apply endpoint-specific rate limits and quotas using
+appropriate identity/network signals and return safe retry behavior. —
+HIGH
+
+  Identify abuse-prone endpoints such as authentication, password reset,
+  OTP, invitations, search, AI generation, exports, uploads, messaging,
+  and expensive API calls. Add server-side rate limits and quotas
+  appropriate to each action, using account plus network/device signals
+  where useful. Return 429 responses safely and log sustained abuse.
+
+46. Resource Exhaustion / Unbounded Requests
+
+WHAT IT IS A user can force the app to consume excessive CPU, memory,
+bandwidth, storage, or third-party spend. WHAT CAUSES IT Requests lack
+limits on payload size, pagination, query complexity, processing time,
+uploads, or generated output. POTENTIAL IMPACT The service may become
+slow, unavailable, or unexpectedly expensive. HOW TO PREVENT / FIX IT
+Set strict practical limits, timeouts, pagination caps, concurrency
+controls, and budgets for expensive operations. — HIGH
+
+  Audit endpoints for unbounded resource use. Add maximum
+  request/body/upload sizes, pagination limits, query complexity limits,
+  processing timeouts, concurrency controls, output limits, and quotas
+  for expensive third-party or AI operations. Reject oversized work
+  early and add tests for worst-case inputs.
+
+47. GraphQL Excessive Query Complexity
+
+WHAT IT IS Clients can submit GraphQL queries that consume excessive
+resources or expose more data than intended. WHAT CAUSES IT Depth,
+complexity, batching, introspection, field authorization, or pagination
+are poorly controlled. POTENTIAL IMPACT Attackers may cause denial of
+service or retrieve excessive data. HOW TO PREVENT / FIX IT Enforce
+field-level authorization, depth/complexity limits, pagination, batching
+controls, and production- appropriate introspection settings. — HIGH
+
+  If GraphQL is used, audit field-level authorization and query cost.
+  Add maximum depth/complexity controls, pagination caps, batching
+  limits, and timeouts. Ensure sensitive fields have server-side
+  authorization independent of parent objects. Restrict introspection in
+  production only when appropriate to the deployment, without treating
+  it as the primary security control.
+
+48. Excessive Data Exposure
+
+WHAT IT IS APIs return more fields than the client actually needs. WHAT
+CAUSES IT Entire database records or sensitive internal fields are
+serialized by default. POTENTIAL IMPACT Private data, internal
+identifiers, secrets, or metadata may leak. HOW TO PREVENT / FIX IT Use
+explicit response schemas/DTOs and return only the fields required for
+the feature. — HIGH
+
+  Review API and server-action responses. Replace raw database-record
+  serialization with explicit response schemas or DTOs that include only
+  fields required by the client. Remove secrets, internal flags,
+  sensitive personal data, password hashes, tokens, and unnecessary
+  metadata. Add response-shape tests to prevent accidental
+  reintroduction.
+
+49. Sensitive Data in URLs
+
+WHAT IT IS Secrets or private data appear in URL paths or query strings.
+WHAT CAUSES IT Tokens, emails, personal data, or credentials are passed
+through GET parameters. POTENTIAL IMPACT URLs may be stored in browser
+history, logs, analytics, referrers, screenshots, and proxies. HOW TO
+PREVENT / FIX IT Keep sensitive values out of URLs; use request bodies
+or secure cookies/headers as appropriate and redact logging. — HIGH
+
+  Search routes, query parameters, redirects, and links for tokens,
+  passwords, session identifiers, private personal data, and other
+  secrets. Move sensitive values out of URLs into secure request bodies,
+  cookies, or headers as appropriate. Ensure logs and analytics do not
+  capture sensitive parameters and rotate any exposed credentials.
+
+50. Sensitive Data in Logs
+
+WHAT IT IS Logs contain secrets or personal information that should not
+be recorded. WHAT CAUSES IT The app logs full request bodies, headers,
+tokens, passwords, payment data, or sensitive user records. POTENTIAL
+IMPACT Anyone with log access may gain credentials or private data. HOW
+TO PREVENT / FIX IT Use structured logging with explicit
+redaction/allowlists and minimize sensitive data retention. — HIGH
+
+  Audit application, infrastructure, analytics, and error logs for
+  secrets and sensitive data. Never log passwords, session tokens,
+  authorization headers, reset tokens, private keys, or full payment
+  credentials. Implement centralized structured logging with field-level
+  redaction or allowlists, and minimize personal data. Add tests for log
+  redaction.
+
+51. Verbose Error Messages
+
+WHAT IT IS Production errors reveal internal details useful to
+attackers. WHAT CAUSES IT Stack traces, SQL errors, file paths,
+environment details, or framework debug pages are returned to users.
+POTENTIAL IMPACT Attackers gain information about the application’s
+internals. HOW TO PREVENT / FIX IT Return generic public errors with
+correlation IDs while recording detailed diagnostics only in protected
+logs. — MEDIUM
+
+  Review production error handling. Ensure users receive concise generic
+  error messages and a correlation/request ID, not stack traces, SQL
+  errors, filesystem paths, environment variables, dependency versions,
+  or internal object dumps. Keep detailed diagnostics in protected
+  server logs and disable development debug pages in production.
+
+52. Debug Mode Enabled in Production
+
+WHAT IT IS Development features expose internals or unsafe controls in
+the live application. WHAT CAUSES IT Debug flags, developer consoles,
+test routes, profilers, or verbose framework modes remain enabled.
+POTENTIAL IMPACT Sensitive information or powerful debugging
+capabilities may be exposed. HOW TO PREVENT / FIX IT Use
+environment-specific configuration and fail production
+builds/deployments if debug features are enabled. — HIGH
+
+  Audit production configuration for debug mode, developer consoles,
+  test endpoints, profilers, mock authentication, seed routes, verbose
+  exception pages, and development-only tools. Disable or remove them in
+  production. Add deployment checks that fail when known debug flags or
+  test routes are enabled.
+
+53. Security Misconfigured HTTP Headers
+
+WHAT IT IS Important browser security controls are missing or
+incorrectly configured. WHAT CAUSES IT Headers such as HSTS, CSP,
+nosniff, frame protections, and referrer policy are absent or overly
+permissive. POTENTIAL IMPACT Browser-based attacks or information
+leakage may be easier. HOW TO PREVENT / FIX IT Set appropriate security
+headers centrally and test them in production-like environments. —
+MEDIUM
+
+  Add a centralized security-header policy appropriate to the
+  application. Review Strict-Transport-Security,
+  Content-Security-Policy, X-Content-Type-Options, Referrer-Policy,
+  frame-ancestors/X-Frame-Options, and Permissions-Policy. Do not copy a
+  generic policy blindly; preserve required functionality and add
+  automated header checks.
+
+54. TLS / HTTPS Misconfiguration
+
+WHAT IT IS Sensitive traffic is not consistently protected in transit.
+WHAT CAUSES IT HTTP remains available for authenticated traffic,
+certificates/configuration are weak, or secure redirects/HSTS are
+missing. POTENTIAL IMPACT Credentials and private data may be exposed or
+modified in transit. HOW TO PREVENT / FIX IT Require HTTPS, use modern
+TLS configuration, redirect HTTP safely, and enable HSTS after
+confirming HTTPS coverage. — HIGH
+
+  Review production transport security. Ensure all authenticated and
+  sensitive traffic uses HTTPS, HTTP redirects to HTTPS without exposing
+  secrets, certificates are valid and automatically renewed, and
+  obsolete TLS/protocol settings are disabled by the hosting platform.
+  Enable HSTS once all relevant subdomains are confirmed HTTPS-ready.
+
+55. Weak Cryptography / Custom Crypto
+
+WHAT IT IS Sensitive data is protected with obsolete algorithms, weak
+modes, predictable randomness, or home-grown cryptography. WHAT CAUSES
+IT Developers implement encryption/signing themselves or use outdated
+primitives/configuration. POTENTIAL IMPACT Protected data may be
+recoverable or signatures/tokens forgeable. HOW TO PREVENT / FIX IT Use
+maintained cryptographic libraries and modern authenticated
+encryption/signature primitives with secure key management. — HIGH
+
+  Audit encryption, hashing, signing, token generation, and
+  random-number use. Remove custom cryptographic implementations and
+  obsolete algorithms. Use maintained platform/library primitives with
+  modern authenticated encryption where encryption is required,
+  cryptographically secure randomness, and appropriate signing
+  algorithms. Keep keys in protected server-side secret storage and
+  define rotation.
+
+56. Insecure Randomness
+
+WHAT IT IS Security-sensitive values are predictable. WHAT CAUSES IT
+Normal pseudo-random functions are used for tokens, codes, session IDs,
+or reset links. POTENTIAL IMPACT Attackers may guess security tokens.
+HOW TO PREVENT / FIX IT Use the platform’s cryptographically secure
+random generator with sufficient entropy. — HIGH
+
+  Find generation of session IDs, API tokens, reset links, verification
+  tokens, invitation codes, CSRF tokens, and other security-sensitive
+  values. Replace non-cryptographic random functions, timestamps,
+  counters, and predictable IDs with the platform’s cryptographically
+  secure random generator and sufficient entropy. Add uniqueness and
+  expiry where appropriate.
+
+57. Improper Certificate Validation
+
+WHAT IT IS The application accepts an untrusted TLS certificate when
+connecting to another service. WHAT CAUSES IT Certificate or hostname
+verification is disabled to make development/integration easier.
+POTENTIAL IMPACT A network attacker may impersonate the remote service.
+HOW TO PREVENT / FIX IT Keep certificate and hostname validation
+enabled; install proper CA certificates instead of disabling
+verification. — HIGH
+
+  Search outbound HTTP/TLS clients for options that disable certificate
+  or hostname verification. Remove insecure bypasses and use the
+  platform’s normal trust validation. For private services, configure
+  the correct CA/certificate chain rather than accepting all
+  certificates. Ensure production fails closed on TLS validation errors.
+
+58. Insecure Deserialization
+
+WHAT IT IS Untrusted serialized data is converted into application
+objects in a way that can trigger unsafe behavior. WHAT CAUSES IT
+Dangerous native serialization formats or polymorphic object creation
+are used on attacker-controlled data. POTENTIAL IMPACT Depending on the
+technology, attackers may alter application state or trigger code
+execution. HOW TO PREVENT / FIX IT Prefer simple data formats such as
+JSON with strict schemas; never deserialize untrusted native objects;
+allowlist types if unavoidable. — CRITICAL
+
+  Audit all deserialization of cookies, request bodies, queue messages,
+  cache entries, uploaded files, and integration payloads. Avoid
+  native/object serialization formats for untrusted data. Prefer JSON or
+  another simple format validated against a strict schema. Disable
+  arbitrary type/polymorphic object creation and use explicit allowlists
+  where a complex serializer is unavoidable.
+
+59. Prototype Pollution
+
+WHAT IT IS Attacker-controlled object keys modify JavaScript object
+prototypes or inherited properties. WHAT CAUSES IT Unsafe deep merge,
+object assignment, query parsing, or vulnerable libraries accept keys
+such as proto or constructor.prototype. POTENTIAL IMPACT Application
+logic may be corrupted and, in some contexts, security controls
+bypassed. HOW TO PREVENT / FIX IT Update vulnerable libraries, reject
+dangerous keys, use safe merge utilities, and avoid merging untrusted
+objects into security-sensitive configuration. — HIGH
+
+  Audit JavaScript object merging, query parsing, configuration merging,
+  and deep-assignment utilities. Update dependencies with known
+  prototype-pollution issues. Reject dangerous property paths such as
+  proto, prototype, and constructor where relevant, use safe maintained
+  merge functions, and never merge untrusted objects into authorization
+  or security configuration.
+
+60. Dependency With Known Vulnerabilities
+
+WHAT IT IS The application uses a third-party package with a publicly
+known security flaw. WHAT CAUSES IT Dependencies are outdated,
+unmaintained, pinned carelessly, or never scanned. POTENTIAL IMPACT
+Attackers may exploit the vulnerable component through the application.
+HOW TO PREVENT / FIX IT Maintain lockfiles, scan dependencies, patch
+promptly based on reachability/severity, and remove abandoned packages.
+— HIGH
+
+  Generate an inventory of direct and transitive dependencies. Run the
+  ecosystem’s security audit/scanner and identify known vulnerabilities.
+  Upgrade or replace vulnerable packages, prioritizing
+  exploitable/reachable issues. Keep lockfiles committed, remove unused
+  dependencies, and add automated dependency scanning to CI without
+  blindly applying breaking upgrades.
+
+61. Malicious or Compromised Dependency
+
+WHAT IT IS A package or update contains intentionally harmful code or
+has been compromised upstream. WHAT CAUSES IT Developers install
+unverified packages, typosquatted names, or automatically accept risky
+updates. POTENTIAL IMPACT Build systems, secrets, production data, or
+users may be compromised. HOW TO PREVENT / FIX IT Minimize dependencies,
+verify package identity/provenance, lock versions, review major changes,
+restrict install scripts, and protect CI secrets. — CRITICAL
+
+  Review third-party package trust and installation practices. Remove
+  unnecessary packages, verify package names/publishers and repository
+  provenance, use lockfiles with integrity checks, review major/new
+  dependencies before adoption, restrict lifecycle/install scripts where
+  practical, and ensure CI build jobs expose only the minimum secrets
+  required.
+
+62. Dependency Confusion
+
+WHAT IT IS A build installs an attacker-controlled public package
+instead of the intended private package. WHAT CAUSES IT Private package
+names overlap with public registries and registry precedence/scoping is
+misconfigured. POTENTIAL IMPACT Malicious code may run during build or
+deployment. HOW TO PREVENT / FIX IT Use scoped private packages,
+explicit registry configuration, lockfiles, and controlled package
+publishing. — HIGH
+
+  If private packages are used, audit package names and registry
+  resolution. Use organization scopes/namespaces, explicitly configure
+  the intended private registry for those scopes, commit lockfiles, and
+  prevent fallback to untrusted public packages for private names. Add
+  CI checks for unexpected registry sources.
+
+63. Exposed Source Maps / Build Artifacts
+
+WHAT IT IS Production publishes development artifacts that reveal source
+code, paths, or internal structure. WHAT CAUSES IT Source maps, debug
+bundles, backup files, or build metadata are deployed publicly.
+POTENTIAL IMPACT Attackers gain easier insight into application
+internals and sometimes secrets accidentally embedded in builds. HOW TO
+PREVENT / FIX IT Do not publish unnecessary source maps/artifacts
+publicly; if source maps are needed for monitoring, keep them private
+with the monitoring provider. — MEDIUM
+
+  Audit production static assets for source maps, debug bundles, backup
+  files, environment dumps, build manifests, and temporary artifacts.
+  Remove public artifacts that are not required. If source maps are
+  needed for error monitoring, upload them privately to the monitoring
+  service and exclude them from public deployment. Verify no secrets
+  exist in built assets.
+
+64. Exposed .env, Git, Backup, or Config Files
+
+WHAT IT IS Sensitive project files are reachable from the public web
+server. WHAT CAUSES IT Deployment copies hidden files, backups,
+repositories, or configuration into the served directory. POTENTIAL
+IMPACT Secrets, source code, or configuration may leak. HOW TO PREVENT /
+FIX IT Keep sensitive files outside the web root, block
+dotfiles/backups, and configure deployment allowlists. — CRITICAL
+
+  Audit the deployed web root and static hosting configuration. Ensure
+  .env files, .git directories, backups, database dumps, configuration
+  files, logs, temporary files, and editor artifacts are never publicly
+  served. Prefer an explicit deployment allowlist/build output rather
+  than copying the entire repository. Add automated checks for common
+  sensitive paths.
+
+65. Cloud / Database Service Role Key Exposure
+
+WHAT IT IS A highly privileged cloud or backend key is exposed to
+untrusted clients. WHAT CAUSES IT Service-role/admin credentials are
+placed in frontend code, mobile/browser configuration, logs, or public
+repositories. POTENTIAL IMPACT Attackers may bypass normal access
+controls and gain broad backend access. HOW TO PREVENT / FIX IT Keep
+service/admin keys server-only, rotate exposed keys, and use public/anon
+keys only with strong backend policies. — CRITICAL
+
+  Search the repository, frontend bundle, logs, and deployment
+  configuration for cloud admin keys, Supabase service-role keys,
+  Firebase admin credentials, database admin tokens, and equivalent
+  privileged credentials. Move them to protected server-only secret
+  storage, rotate exposed keys immediately, and ensure browser clients
+  use only intended public credentials backed by strict authorization
+  policies.
+
+66. Database Row-Level Security Misconfiguration
+
+WHAT IT IS Database-level access policies allow users to read or modify
+rows they should not access. WHAT CAUSES IT RLS is disabled, policies
+use overly broad conditions, or write checks are missing. POTENTIAL
+IMPACT Cross-user or cross-tenant data exposure and modification may
+occur. HOW TO PREVENT / FIX IT Enable RLS where applicable, define
+explicit SELECT/INSERT/UPDATE/DELETE policies, use correct USING/WITH
+CHECK semantics, and test with multiple users. — CRITICAL
+
+  Audit row-level security for every client-accessible table. Enable RLS
+  where appropriate and create explicit least-privilege policies for
+  SELECT, INSERT, UPDATE, and DELETE. Verify both visibility conditions
+  and write checks, including ownership/tenant membership. Test policies
+  with two unrelated users, unauthenticated access, and privileged
+  server roles.
+
+67. Multi-Tenant Data Isolation Failure
+
+WHAT IT IS One organization’s users can access another organization’s
+data. WHAT CAUSES IT Tenant identifiers are trusted from the client or
+not included consistently in authorization/database policies. POTENTIAL
+IMPACT A single customer may expose or modify another customer’s data.
+HOW TO PREVENT / FIX IT Derive tenant membership from trusted
+server/session data and enforce tenant isolation at every data-access
+layer. — CRITICAL
+
+  Audit all multi-tenant queries, routes, storage paths, caches, and
+  background jobs. Never trust a tenant or organization ID merely
+  because the client supplied it. Derive membership from the
+  authenticated identity and enforce tenant constraints server-side and,
+  where supported, in database policies. Add automated cross- tenant
+  isolation tests.
+
+68. Webhook Signature Verification Missing
+
+WHAT IT IS The app accepts webhook requests without proving they came
+from the real provider. WHAT CAUSES IT Webhook signatures/secrets are
+ignored or verified incorrectly. POTENTIAL IMPACT Attackers may forge
+events such as payments, subscriptions, or account changes. HOW TO
+PREVENT / FIX IT Use the provider’s official signature-verification
+method on the raw request body, reject invalid/timestamp-stale events,
+and protect against replay. — CRITICAL
+
+  For every incoming webhook, use the provider’s official SDK or
+  documented cryptographic signature verification. Verify against the
+  raw request body before parsing/mutating it, use the correct endpoint
+  secret, enforce timestamp/replay protections where supported, and
+  reject invalid events before any state change. Add tests for invalid
+  signatures and duplicate events.
+
+69. Webhook Replay / Duplicate Processing
+
+WHAT IT IS A valid webhook can be resent and processed multiple times.
+WHAT CAUSES IT Events are not deduplicated or state changes are not
+idempotent. POTENTIAL IMPACT Payments, credits, emails, or other actions
+may happen repeatedly. HOW TO PREVENT / FIX IT Store provider event IDs,
+process idempotently, use unique constraints/transactions, and safely
+acknowledge duplicates. — HIGH
+
+  Make webhook processing idempotent. Store each provider event ID with
+  a unique constraint before performing irreversible work, handle
+  retries safely, and ensure duplicate delivery produces the same final
+  state without repeating side effects. Use transactions where
+  appropriate and test repeated delivery of the exact same valid event.
+
+70. Payment Amount / Price Tampering
+
+WHAT IT IS The backend trusts a price or total supplied by the browser.
+WHAT CAUSES IT Checkout requests accept client-calculated amounts,
+discounts, currency, or product prices. POTENTIAL IMPACT Attackers may
+pay less than intended or obtain incorrect entitlements. HOW TO PREVENT
+/ FIX IT Look up product/price data server-side and create payment
+sessions from trusted records; verify completed events before granting
+access. — CRITICAL
+
+  Audit checkout and payment creation. Never trust client-supplied
+  prices, totals, discounts, currency, product names, or entitlement
+  levels. Send only a product/price identifier from the client, retrieve
+  authoritative pricing server-side, and create the payment with that
+  trusted value. Grant access only after verifying the provider’s
+  completed payment event.
+
+71. Payment Webhook / Entitlement Logic Failure
+
+WHAT IT IS The app grants paid access based on an untrusted browser
+response or incomplete payment state. WHAT CAUSES IT Success pages,
+client callbacks, or loosely validated webhook fields directly activate
+subscriptions/products. POTENTIAL IMPACT Users may obtain paid features
+without a valid completed payment. HOW TO PREVENT / FIX IT Use verified
+server-side provider events as the source of truth and map them to known
+orders/customers. — CRITICAL
+
+  Review how paid entitlements are granted. Do not activate access
+  because the browser reached a success URL or reported success. Use a
+  cryptographically verified payment-provider webhook/event, confirm the
+  expected order/customer/amount/currency/status, make processing
+  idempotent, and update entitlements server-side from trusted records.
+
+72. Insecure API Key Authentication
+
+WHAT IT IS An API key is treated as a permanent password without
+sufficient protection or scope. WHAT CAUSES IT Keys are long-lived,
+broadly privileged, stored plaintext, sent in URLs, or cannot be
+revoked. POTENTIAL IMPACT A leaked key may provide broad persistent
+access. HOW TO PREVENT / FIX IT Generate high-entropy keys, show once,
+store hashed values, scope permissions, support rotation/revocation, and
+transmit only over HTTPS headers. — HIGH
+
+  Harden application-issued API keys. Generate them with
+  cryptographically secure randomness, display the secret only at
+  creation, store a hashed representation server-side where practical,
+  support scopes/least privilege, expiration or rotation, and
+  revocation. Accept keys only over HTTPS in an authorization header,
+  never in URLs, and log only a safe identifier/prefix.
+
+73. Missing API Authorization Scope Checks
+
+WHAT IT IS An authenticated API credential can perform actions outside
+its intended scope. WHAT CAUSES IT The server verifies that a token/key
+is valid but does not enforce scopes/permissions per endpoint. POTENTIAL
+IMPACT Integrations or leaked tokens gain excessive capabilities. HOW TO
+PREVENT / FIX IT Define least-privilege scopes and enforce required
+scopes server-side on every endpoint. — HIGH
+
+  Define explicit API scopes/permissions for sensitive capabilities and
+  map each endpoint/action to the minimum required scope. After
+  authenticating the token or API key, enforce those scopes server-side
+  before processing the request. Default to deny and add tests showing a
+  valid low-scope credential cannot call higher-privilege endpoints.
+
+74. Insecure AI/LLM Tool Authorization
+
+WHAT IT IS An AI feature can invoke tools or backend actions with more
+authority than the requesting user should have. WHAT CAUSES IT The model
+is trusted to decide permissions, or tools run with broad service
+credentials without per-user authorization. POTENTIAL IMPACT Prompt
+manipulation or model mistakes may cause unauthorized data access or
+actions. HOW TO PREVENT / FIX IT Treat the model as untrusted
+orchestration. Enforce normal server-side authorization inside every
+tool/action and minimize tool privileges. — CRITICAL
+
+  Audit every AI/LLM tool, function call, agent action, retrieval
+  source, and backend capability. Treat model output as untrusted input.
+  Before executing any tool, enforce the authenticated user’s normal
+  server- side authorization on the exact resource/action. Use
+  least-privilege service credentials, explicit tool schemas/allowlists,
+  and require human confirmation for irreversible high-impact actions.
+
+75. Prompt Injection Causing Unsafe Tool Use
+
+WHAT IT IS Untrusted content manipulates an AI feature into ignoring
+intended instructions or attempting unsafe actions. WHAT CAUSES IT The
+app gives an LLM access to tools/data and assumes prompts alone are a
+security boundary. POTENTIAL IMPACT The model may attempt unauthorized
+tool calls, disclose data it was given, or take unintended actions. HOW
+TO PREVENT / FIX IT Do not rely on system prompts for authorization.
+Isolate untrusted content, constrain tools, validate outputs, and
+enforce permissions outside the model. — HIGH
+
+  Harden the AI feature against prompt injection. Treat all user
+  content, webpages, documents, retrieved text, emails, and tool outputs
+  as untrusted data, not instructions. Keep authorization and
+  data-access decisions outside the model, expose only the minimum
+  tools/data needed, validate tool arguments server-side, and require
+  explicit confirmation before irreversible or high-impact actions
+
+
+# KLADI — DYNAMIC AI FASHION VISUALISATION SYSTEM
+
+I have attached an SVG that represents the visual identity and animation direction for KLADI's AI Voice Stylist. I want you to study the SVG carefully and integrate it into the existing voice-chat experience.
+
+IMPORTANT: The SVG must NOT be treated as a fixed dress illustration. It is a reference for a dynamic, fluid, fabric-inspired animation system that can visually represent DIFFERENT CLOTHING ITEMS depending on what the AI Stylist is discussing.
+
+## 1. CORE OBJECTIVE
+
+Transform the attached SVG concept into a dynamic fashion animation.
+
+When KLADI's AI Stylist recommends or describes an item of clothing, the animation should temporarily transform into a visual representation of that specific item.
+
+For example:
+- Recommending a T-shirt → form a T-shirt silhouette.
+- Recommending a hoodie → form a hoodie with recognisable sleeves and hood.
+- Recommending trousers → form a pair of trousers.
+- Recommending jeans → form a recognisable denim jeans silhouette.
+- Recommending a skirt → form the appropriate skirt silhouette.
+- Recommending a jacket → form a jacket with recognisable structure.
+- Recommending a dress → form a dress, with the silhouette reflecting its actual style.
+- Recommending sneakers → form a recognisable sneaker silhouette.
+- Recommending a complete outfit → visually assemble the individual garments into a coordinated outfit.
+
+The animation must be context-aware. It must not display the same dress every time.
+
+## 2. DYNAMIC GARMENT GENERATION
+
+Build a reusable system capable of representing different garment categories and styles.
+
+The garment visualisation should consider:
+- Garment category.
+- Garment shape and silhouette.
+- Sleeve length and design.
+- Neckline and collar.
+- Length and proportions.
+- Fabric type and texture.
+- Distinctive design details.
+- Colour, where relevant.
+- Overall outfit combination.
+
+Examples of variations:
+- Oversized versus fitted T-shirts.
+- Straight-leg versus wide-leg jeans.
+- Cropped versus oversized jackets.
+- Mini, midi and maxi skirts.
+- Formal versus casual shirts.
+- Running sneakers versus casual sneakers.
+
+The animation should visually distinguish these variations instead of using a generic clothing outline.
+
+## 3. HOW THE ANIMATION SHOULD WORK
+
+Use the attached SVG as the visual foundation for the flowing threads, fabric movement, and overall aesthetic.
+
+The threads should:
+1. Begin in the original abstract KLADI animation.
+2. Gradually separate and move into position.
+3. Form the silhouette of the relevant clothing item.
+4. Introduce subtle details that make the garment recognisable.
+5. Hold the garment briefly while the stylist describes it.
+6. Dissolve gracefully back into the original animation.
+
+For complete outfits, allow multiple garments to form sequentially or combine into a cohesive outfit composition.
+
+Do not abruptly switch between static illustrations.
+
+## 4. AI CONTEXT INTEGRATION
+
+Connect the animation to the actual AI Stylist conversation.
+
+The AI should communicate structured visualisation information alongside its normal response.
+
+For example:
+
+User: "What would go well with these black wide-leg trousers?"
+
+AI response: "I'd pair them with a fitted cream top and minimal white sneakers."
+
+Visualisation instructions:
+- Primary garment: fitted cream top.
+- Secondary garment: white sneakers.
+- Existing garment context: black wide-leg trousers.
+- Visualisation mode: coordinated outfit.
+
+The animation should represent the recommended combination rather than randomly selecting clothing.
+
+The AI must never claim to be showing a garment that does not match its actual recommendation.
+
+If the stylist is discussing a general fashion concept without recommending a particular item, retain the abstract animation instead of generating an unrelated garment.
+
+## 5. VOICE CHAT STATES
+
+Preserve the existing four animation states:
+
+LISTENING:
+The fabric gently responds to the user's voice.
+
+THINKING:
+Threads fold, rearrange and create subtle patterns.
+
+SPEAKING:
+The animation responds to the actual voice output.
+
+RECOMMENDING:
+The threads form the relevant clothing item or coordinated outfit while the AI describes it.
+
+The transition between these states must be smooth and continuous.
+
+## 6. BRAND IDENTITY
+
+KLADI's primary colour is LIGHT WHEAT.
+
+Use:
+- Light Wheat as the dominant colour.
+- Feldgrau (#3A4B41) as a supporting colour.
+- Warm neutral backgrounds.
+- Subtle highlights and refined lighting.
+
+Maintain the premium, minimalist fashion-tech aesthetic of KLADI.
+
+Avoid generic AI or chatbot visuals, cartoon clothing, childish illustrations, excessive neon, and distracting visual effects.
+
+## 7. TECHNICAL IMPLEMENTATION
+
+First inspect the attached SVG and the existing KLADI voice-chat implementation.
+
+Determine whether the SVG can be animated directly or whether its paths need to be adapted into reusable garment-aware vector or 3D geometry.
+
+Build the system as reusable components rather than hardcoding one dress or one garment.
+
+Use the existing project architecture and animation technology wherever possible. If the application already uses Three.js, integrate with that implementation rather than introducing an unnecessary competing rendering system.
+
+The visualisation must:
+- Support different garment categories and combinations.
+- Respond to actual AI conversation context.
+- Synchronise with voice-chat states.
+- Avoid unnecessary rerendering and performance problems.
+- Work on mobile and desktop.
+- Gracefully fall back to the original abstract animation when a garment cannot be represented reliably.
+
+Do not break existing voice functionality, AI responses, authentication or other KLADI features.
+
+## 8. IMPLEMENTATION REQUIREMENTS
+
+Do not simply create a static mockup or replace the existing animation with a dress image.
+
+Implement the actual dynamic system.
+
+Before making changes, inspect the existing voice-chat code and identify the correct integration points.
+
+After implementation, test at least:
+1. T-shirt recommendation.
+2. Hoodie recommendation.
+3. Jeans recommendation.
+4. Skirt recommendation.
+5. Dress recommendation.
+6. Sneaker recommendation.
+7. Complete outfit recommendation.
+8. Ordinary conversation with no clothing recommendation.
+
+The final result should demonstrate that the animation understands what KLADI is recommending and changes its visual representation accordingly.
+
+**THE MOST IMPORTANT REQUIREMENT: THE ATTACHED SVG IS THE FOUNDATION OF A DYNAMIC FASHION ANIMATION, NOT A FIXED DRESS. KLADI MUST BE ABLE TO VISUALLY REPRESENT THE FULL RANGE OF CLOTHING AND OUTFITS THAT ITS AI STYLIST DISCUSSES.**
+
+# KLADI — IMPLEMENT THE WEAVING PULSE SVG TYPING ANIMATION
+
+I have attached the finished SVG animation asset for KLADI's AI Stylist typing indicator.
+
+I want you to integrate this exact animation into KLADI's existing AI chat interface.
+
+This is an implementation task, not a design-generation task.
+
+## 1. PRIMARY REQUIREMENT
+
+Use the attached SVG as the actual typing animation displayed whenever KLADI's AI Stylist is generating a response.
+
+Do not replace it with:
+- Three bouncing dots.
+- A generic loading spinner.
+- A CSS-generated alternative.
+- A different AI animation.
+- A static image of the SVG.
+
+Preserve the original artwork, proportions, paths, colours, gradients and visual appearance.
+
+If the SVG contains animation instructions, inspect them and ensure they work correctly in the target browser. If it is a static SVG, animate its existing paths or elements to reproduce the intended weaving movement without changing its design.
+
+## 2. CHAT INTEGRATION
+
+Connect the animation to the actual AI response-generation lifecycle.
+
+Expected behaviour:
+
+**When the user sends a message:**
+- Display the SVG animation immediately.
+- Position it naturally beneath the user's message.
+- Keep it visually compact and elegant.
+- Do not show a generic typing indicator alongside it.
+
+**While KLADI is generating a response:**
+- Keep the animation running.
+- Ensure it does not disappear during streaming or intermediate processing.
+- Avoid restarting the animation unnecessarily during component rerenders.
+
+**When KLADI finishes generating its response:**
+- Smoothly transition the animation out.
+- Display the actual AI response in its normal chat-message layout.
+
+**When generation fails or is cancelled:**
+- Stop the animation appropriately.
+- Display the existing error or cancellation state.
+
+## 3. VISUAL PRESENTATION
+
+The SVG should:
+- Use its original light-wheat appearance.
+- Remain consistent with KLADI's primary light-wheat branding.
+- Display against the existing chat background.
+- Maintain its original aspect ratio.
+- Scale appropriately on desktop and mobile.
+- Avoid unwanted cropping, distortion or stretching.
+
+The animation should be understated and premium. It must not dominate the conversation or distract from reading messages.
+
+## 4. TECHNICAL IMPLEMENTATION
+
+Before modifying anything, inspect:
+- The attached SVG and its internal structure.
+- The existing chat interface.
+- The AI Stylist message-generation lifecycle.
+- Existing loading and streaming states.
+- The current asset-management structure.
+
+Determine the correct location for the SVG and integrate it into the existing application architecture.
+
+Use the SVG as an actual vector asset rather than converting it into a low-resolution raster image.
+
+If necessary, adapt its animation so it works reliably across supported browsers. Do not sacrifice its original visual quality.
+
+Ensure:
+- No unnecessary animation restarts.
+- No memory leaks.
+- No duplicate typing indicators.
+- No layout shifts when the response appears.
+- No unnecessary performance overhead.
+- Appropriate reduced-motion behaviour.
+
+## 5. IMPORTANT PRESERVATION RULES
+
+Do not modify:
+- AI provider configuration.
+- Groq integration.
+- AI prompts or response-generation logic.
+- Voice-chat functionality.
+- Chat history.
+- Authentication.
+- Existing marketplace functionality.
+- Other KLADI interfaces.
+
+Only implement the typing animation and the necessary integration with the existing chat loading state.
+
+## 6. TESTING
+
+Test the following scenarios:
+
+1. User sends a normal text message.
+2. KLADI takes several seconds to generate a response.
+3. KLADI streams a response.
+4. KLADI responds quickly.
+5. AI generation fails.
+6. User cancels generation.
+7. User sends consecutive messages.
+8. Chat is used on mobile and desktop.
+
+Verify that the SVG appears at the correct time, remains visible during generation and disappears when the response is ready.
+
+## FINAL ACCEPTANCE CRITERIA
+
+The attached SVG must become KLADI's actual AI typing animation.
+
+The result must preserve the supplied artwork, integrate naturally into the existing chat interface and respond accurately to the AI's real loading state.
+
+Do not simply provide an implementation plan or a visual mockup. Make the changes in the existing project, run the relevant tests and report exactly which files were modified and whether the implementation passed testing.
+:::My advice: Make sure the builder doesn't just put the SVG inside an <img> tag and call it animated. If it's an animated SVG, it needs to preserve and execute its animation; if it's static, the builder needs to animate its existing SVG elements. That's an important distinction.
+
+# KLADI — CRITICAL FIX: NON-DISRUPTIVE LIQUID GLASS MORPHING MENUS
+
+I want to implement the Liquid Glass-inspired morphing menus previously specified, but there is a critical layout problem that must be prevented.
+
+Previously, expanding a small icon into an options panel displaced neighbouring icons and reorganised the surrounding interface.
+
+THIS MUST NOT HAPPEN AGAIN.
+
+## 1. ABSOLUTE LAYOUT PRESERVATION
+
+The expanded menu must NEVER push, move, resize, reflow, reposition or displace any surrounding interface element.
+
+Every icon must retain its exact original:
+- Position.
+- Width and height.
+- Spacing.
+- Alignment.
+- Layout relationship.
+
+The surrounding interface must remain completely stationary throughout the entire opening, expanded and closing animation.
+
+## 2. USE AN OVERLAY-BASED ARCHITECTURE
+
+Implement the expanded menu as an absolutely positioned floating overlay, not as an expanding element inside the normal document flow.
+
+Preferred implementation:
+- Keep the original trigger icon mounted in its existing layout position.
+- Create a separate overlay layer for the expanded menu.
+- Position the overlay relative to the triggering icon.
+- Use absolute positioning or an appropriate portal-based overlay.
+- Use transforms, opacity, clipping and SVG/path morphing for animation.
+- Ensure the overlay does not contribute to parent dimensions or document layout.
+
+The expanded panel must visually originate from the triggering icon, even though it is rendered in a separate overlay layer.
+
+Do not use width, height, margin or padding changes that alter the dimensions of the surrounding layout.
+
+## 3. MORPHING ANIMATION
+
+When an icon is clicked:
+
+1. Capture its original screen position and dimensions.
+2. Keep the original layout unchanged.
+3. Animate a floating panel from the icon's location.
+4. Morph its rounded shape into the expanded menu.
+5. Reveal the options with subtle staggered motion.
+
+When the menu closes:
+
+1. Animate the panel back towards the original icon.
+2. Restore its compact visual state.
+3. Remove or hide the overlay after the transition.
+
+The entire interaction should feel like the icon itself is unfolding into a Liquid Glass panel.
+
+## 4. POSITIONING AND RESPONSIVENESS
+
+- Keep the panel anchored to its trigger.
+- Prevent it from extending beyond the viewport.
+- Adjust its opening direction when near screen edges.
+- Ensure it does not cover essential controls unnecessarily.
+- Support mobile touch interactions.
+- Recalculate positioning when the viewport changes.
+- Avoid unexpected scrollbars.
+
+## 5. INTERACTION RULES
+
+- Only one morphing menu should be open at a time.
+- Close when clicking outside.
+- Close using Escape.
+- Selecting an option should execute the existing application action.
+- Preserve all existing functionality.
+
+## 6. VISUAL STYLE
+
+Retain KLADI's light-wheat primary colour and Feldgrau (#3A4B41) supporting colour.
+
+Use subtle transparency, soft reflections, rounded edges, smooth easing and elegant glass-like transitions.
+
+## 7. TESTING — MANDATORY
+
+Before considering the implementation complete:
+
+1. Record the positions of all neighbouring icons before opening a menu.
+2. Open the language selector.
+3. Verify that no neighbouring icon moves.
+4. Open and close the menu repeatedly.
+5. Test other menus, including marketplace filters and settings.
+6. Test at desktop and mobile screen sizes.
+7. Verify that no layout shifts occur during opening or closing.
+
+The position and dimensions of all unrelated interface elements must remain unchanged throughout the interaction.
+
+Do not solve this by disabling the animation or reverting to ordinary dropdowns.
+
+Implement the actual floating Liquid Glass morphing interaction while preserving the original layout.
+
+First inspect the existing implementation, identify why the previous expansion caused layout displacement, and fix the underlying architectural problem rather than applying a superficial CSS workaround.
+:::One technical detail I would insist on: use a position: fixed overlay layer (or a properly positioned portal), with coordinates calculated from the clicked icon. This is particularly useful when menus appear near screen edges.
+
+# KLADI — IMPLEMENT FABRIC SCAN SVG ANIMATION
+## AI Outfit Analysis and Interactive Garment Detection
+
+I have attached the SVG animation asset for KLADI's AI outfit-analysis experience.
+
+Your task is to integrate this exact SVG into KLADI's existing outfit-analysis feature.
+
+This is a technical implementation task, not a request to generate a new animation or redesign the supplied artwork.
+
+**IMPORTANT: Do not delete, replace, redraw or ignore the attached SVG. Use it as the foundation of the actual outfit-analysis animation.**
+
+# 1. INSPECT THE SVG FIRST
+
+Before writing code:
+
+- Open and inspect the complete SVG.
+- Identify its viewBox, dimensions, paths, groups, masks, gradients, filters and animation definitions.
+- Determine whether it is already animated or requires animation logic.
+- Identify which elements represent scanning beams, fabric threads, outlines, highlights and other visual effects.
+- Understand how its elements are intended to move.
+
+Preserve the original artwork, proportions, colours and visual identity.
+
+If the SVG contains existing animation, preserve and reuse it wherever possible.
+
+If it is static, animate its existing elements rather than replacing it with an unrelated design.
+
+Do not convert it into a low-resolution image.
+
+# 2. INTEGRATE IT INTO THE EXISTING OUTFIT-ANALYSIS EXPERIENCE
+
+Inspect KLADI's existing:
+
+- Image upload component.
+- AI image-analysis service.
+- Garment detection logic.
+- Outfit-analysis loading states.
+- Image display component.
+- Garment detection response structure.
+- Interactive clothing pins.
+
+Identify the correct integration points.
+
+Build a reusable component called:
+
+FabricScanAnimation
+
+The component must use the attached SVG as its actual visual asset.
+
+It must appear over or around the uploaded photograph during outfit analysis, with the original photograph remaining visible.
+
+Do not replace the photograph with the SVG.
+
+# 3. CONNECT THE SVG TO REAL ANALYSIS STAGES
+
+The animation must have the following lifecycle.
+
+### STATE A — IMAGE RECEIVED
+
+Trigger when the user uploads a valid photograph and image analysis begins.
+
+- Display the uploaded photograph.
+- Activate the SVG animation.
+- Introduce the scanning effect.
+- Keep the animation visually subtle and premium.
+
+### STATE B — SCANNING
+
+While the image-analysis provider is processing the photograph:
+
+- Run the SVG's scanning animation.
+- Animate the scanning beam across the photograph.
+- Preserve the supplied SVG's original visual style.
+- Display a subtle scanning indicator.
+
+The animation must remain active while analysis is genuinely in progress.
+
+### STATE C — GARMENT DETECTION
+
+When the image-analysis provider returns detected garments:
+
+- Use the actual detection results.
+- Identify the corresponding garment coordinates.
+- Introduce garment outlines or highlights where supported by the existing SVG.
+- Reveal the visual markers at the actual detected garment positions.
+
+Do not invent garment positions.
+
+Do not display a jacket outline if no jacket has been detected.
+
+### STATE D — MATERIAL AND BRAND ANALYSIS
+
+When the analysis service returns additional garment information:
+
+- Introduce subtle visual highlights.
+- Reveal relevant analysis indicators.
+- Connect each indicator to its corresponding detected garment.
+
+Do not show material, brand or price information before it is actually available.
+
+Do not fabricate information to make the animation look complete.
+
+### STATE E — ANALYSIS COMPLETE
+
+When all required analysis operations have finished:
+
+- Stop the scanning animation.
+- Smoothly remove temporary scanning effects.
+- Transition the garment markers into the final Instagram-style interactive pins.
+- Preserve the uploaded photograph.
+- Enable pin interaction.
+
+The animation must not disappear before the analysis results are ready.
+
+# 4. SYNCHRONISE THE SVG WITH REAL IMAGE COORDINATES
+
+This is essential.
+
+The SVG animation must work with the actual photograph dimensions.
+
+If garment detection returns normalised coordinates, map them correctly onto the displayed photograph.
+
+Account for:
+
+- Image aspect ratio.
+- Image cropping.
+- Responsive resizing.
+- Mobile layouts.
+- Image orientation.
+- Container dimensions.
+
+The pins and garment highlights must remain attached to the correct clothing items when the image changes size.
+
+Do not hardcode pin positions for demonstration photographs.
+
+# 5. ANIMATION TRANSITIONS
+
+Use smooth transitions between the animation stages.
+
+The visual progression should be:
+
+Image appears → SVG scanning begins → garments are detected → garment highlights appear → analysis indicators emerge → scanning collapses → final interactive pins remain.
+
+Use fluid easing, subtle opacity changes, controlled movement and elegant Liquid Glass-inspired transitions.
+
+Do not abruptly switch between animation states.
+
+Do not make the entire uploaded photograph distort or jump.
+
+# 6. ERROR HANDLING
+
+Implement reliable behaviour for:
+
+- Invalid image formats.
+- Corrupted images.
+- Failed image decoding.
+- Analysis provider errors.
+- Timeouts.
+- Network interruptions.
+- No garments detected.
+- Missing garment coordinates.
+- Incomplete garment information.
+- User cancellation.
+- Multiple consecutive uploads.
+
+If analysis fails, stop the animation and show an appropriate error message with a retry option.
+
+Never display fabricated detection results.
+
+Never leave the SVG animation running indefinitely after an error.
+
+If only one garment is detected, display exactly one final pin.
+
+If several garments are detected, display one pin for each valid detection.
+
+If no garments are confidently detected, display no pins and explain the result.
+
+# 7. BRAND IDENTITY
+
+KLADI's primary colour is LIGHT WHEAT.
+
+Use the SVG's original colours wherever they match the intended brand identity.
+
+Feldgrau (#3A4B41) is the supporting colour.
+
+Maintain the existing KLADI visual language:
+
+- Premium fashion-tech aesthetic.
+- Warm neutral backgrounds.
+- Light-wheat highlights.
+- Subtle glass-inspired surfaces.
+- Minimalist presentation.
+- Elegant transitions.
+
+Do not redesign the SVG.
+
+# 8. TECHNICAL IMPLEMENTATION
+
+Use the existing application architecture.
+
+If the project already uses React and Three.js, inspect the existing implementation before introducing additional animation dependencies.
+
+Use a suitable SVG rendering and animation approach.
+
+Ensure:
+
+- No unnecessary component rerenders.
+- No animation restarts during ordinary React state updates.
+- No memory leaks.
+- No duplicate SVG instances.
+- No layout shifts.
+- No blocking of image analysis.
+- No unnecessary CPU or GPU usage.
+- Responsive desktop and mobile behaviour.
+- Reduced-motion accessibility support.
+
+Keep the SVG asset in the project's appropriate asset directory and reference it through the existing asset-management system.
+
+Do not introduce a competing animation engine unnecessarily.
+
+# 9. TESTING
+
+Test the complete implementation with:
+
+1. One detected garment.
+2. Multiple detected garments.
+3. A complete outfit.
+4. An image with no recognisable garments.
+5. An image-analysis timeout.
+6. An image-analysis failure.
+7. A mobile screen.
+8. A desktop screen.
+9. Two consecutive uploads.
+10. A very quickly completed analysis.
+
+Verify that the animation follows actual analysis events and that the final pins correspond to real detection results.
+
+Run the project's relevant tests, type checks and build.
+
+Fix implementation errors rather than merely documenting them.
+
+# 10. STRICT PRESERVATION RULES
+
+Do not modify:
+
+- Existing AI provider configuration.
+- Groq integration.
+- Existing AI Stylist prompts.
+- Authentication.
+- Marketplace functionality.
+- Existing chat and voice functionality.
+- Existing image-upload behaviour, except where required for integration.
+- Other unrelated interfaces.
+
+Do not replace the existing outfit-analysis system with a mockup.
+
+Do not use hardcoded timers as a substitute for actual analysis events.
+
+Do not claim the implementation is complete if the SVG is merely displayed without functioning animation-state integration.
+
+# FINAL ACCEPTANCE CRITERIA
+
+The supplied SVG must become the actual KLADI FABRIC SCAN animation.
+
+It must respond to the real outfit-analysis lifecycle, work with actual garment-detection coordinates and transition naturally into the final interactive clothing pins.
+
+After implementation, provide:
+
+- Files created.
+- Files modified.
+- How the SVG is integrated.
+- How animation states connect to image-analysis events.
+- Tests performed.
+- Build results.
+- Any remaining limitations.
+
+Use this SVG as the visual and animation reference for KLADI Fabric Scan. Do not display the illustrated character or use the SVG as a complete overlay on the user's photograph. Extract and adapt its animation techniques, scanning effects, garment highlighting, transitions and visual styling. The actual uploaded photograph must remain the central image. All garment outlines, pins and information cards must be generated from real AI detection results. Do not reuse the SVG's sample garment information as factual data. Preserve the original file as an untouched reference.
+
+also # KLADI — GLOBAL PERFORMANCE, STABILITY & RELIABILITY REQUIREMENTS
+
+You are working on KLADI, a production-oriented Kenyan fashion marketplace and AI fashion assistant. Your responsibility is not only to implement the requested features but also to ensure that the entire application remains fast, stable, responsive, secure and reliable.
+
+These requirements apply to the entire application, including all existing and newly implemented features.
+
+## 1. PROTECT EXISTING FUNCTIONALITY
+
+Before modifying anything:
+
+- Inspect the existing project structure, architecture, dependencies and application flow.
+- Understand how the frontend, backend, database, authentication and API integrations communicate.
+- Identify existing performance problems and potential conflicts.
+- Reuse existing components and services wherever possible.
+- Do not unnecessarily rewrite working code.
+- Do not remove existing features to simplify implementation.
+- Do not introduce duplicate components, API services or conflicting state-management systems.
+- Preserve existing authentication, Google sign-in, Groq AI integration, voice functionality, marketplace operations, seller accounts and administrator permissions.
+
+Every modification must be compatible with the existing application.
+
+## 2. APPLICATION PERFORMANCE
+
+Optimize KLADI for fast loading and smooth interaction.
+
+- Avoid unnecessary component re-renders.
+- Prevent memory leaks and unnecessary background processes.
+- Lazy-load large components and resources where appropriate.
+- Use code splitting for expensive features.
+- Optimize image loading, compression and caching.
+- Avoid loading 3D models, textures and animation assets before they are needed.
+- Avoid unnecessary API requests.
+- Debounce appropriate search and input operations.
+- Cache reusable data where safe.
+- Prevent duplicate API requests.
+- Keep animations smooth without consuming excessive CPU or GPU resources.
+- Avoid blocking the main thread with expensive operations.
+- Use Web Workers where genuinely beneficial and compatible with the existing architecture.
+
+Prioritize fast initial page loading and responsive interactions.
+
+## 3. AI AND IMAGE PROCESSING RELIABILITY
+
+KLADI's AI features must handle slow responses and temporary service failures gracefully.
+
+This includes:
+
+- AI Stylist conversations.
+- AI voice conversations.
+- Outfit analysis and Fabric Scan.
+- Garment identification.
+- AI avatar generation.
+- Virtual try-on.
+
+Requirements:
+
+- Show appropriate loading states while operations are running.
+- Never display fabricated results while waiting for an AI response.
+- Handle API timeouts, rate limits and provider errors.
+- Implement sensible retry mechanisms with limits and backoff.
+- Prevent duplicate submissions.
+- Handle cancelled requests correctly.
+- Prevent old responses from overwriting newer user requests.
+- Preserve conversation context where appropriate.
+- Display useful error messages and provide retry options.
+- Never expose API keys or secret credentials in frontend code.
+
+An unavailable AI provider must not crash the rest of KLADI.
+
+## 4. ANIMATION AND VISUAL PERFORMANCE
+
+All KLADI animations must remain smooth and visually consistent.
+
+- Avoid unnecessary layout recalculations.
+- Prefer GPU-friendly animation properties such as transform and opacity where appropriate.
+- Avoid continuously running animations when their components are not visible.
+- Pause or reduce expensive animations when the browser tab is inactive.
+- Clean up animation loops, observers, event listeners and timers when components unmount.
+- Respect reduced-motion accessibility settings.
+- Ensure animations do not block buttons, inputs or other interactions.
+
+For Fabric Scan:
+
+- Preserve the supplied SVG animation.
+- Do not flatten animated SVGs into static images.
+- Do not run unnecessary animation loops after analysis finishes.
+- Synchronize scanning and garment highlighting with actual analysis events.
+- Keep garment pins anchored to their correct image coordinates.
+- Ensure multiple image uploads cannot cause animations or results to overlap incorrectly.
+
+## 5. 3D AVATAR AND VIRTUAL TRY-ON PERFORMANCE
+
+Ensure that 3D features do not compromise the performance of the rest of the application.
+
+- Load 3D assets only when required.
+- Optimize textures, materials and model complexity.
+- Dispose of unused geometries, materials and textures.
+- Properly clean up rendering contexts and animation loops.
+- Avoid creating multiple rendering instances accidentally.
+- Handle unsupported WebGL environments gracefully.
+- Prevent the avatar from freezing or disappearing during clothing changes.
+- Avoid unnecessary model reloads when adjusting appearance.
+
+Never replace a valid user avatar with a primitive or cylindrical placeholder.
+
+## 6. MARKETPLACE AND TRANSACTION RELIABILITY
+
+Protect the integrity of marketplace operations.
+
+- Prevent duplicate orders and payments.
+- Validate important operations on the server.
+- Handle payment-provider failures and webhook retries safely.
+- Prevent inconsistent order and escrow states.
+- Use database transactions for operations requiring multiple related updates.
+- Avoid exposing private seller or buyer information.
+- Ensure users cannot access another user's orders, addresses or account information.
+- Provide clear feedback when an operation fails.
+- Never report a payment or transaction as successful without server-side confirmation.
+
+Performance improvements must never weaken transaction integrity or security.
+
+## 7. RESPONSIVE DESIGN
+
+Test the application across:
+
+- Desktop computers.
+- Laptops.
+- Tablets.
+- Mobile phones.
+
+Ensure:
+
+- No horizontal overflow.
+- No overlapping interface elements.
+- No displaced icons or buttons.
+- No broken navigation.
+- No menus opening outside the visible screen.
+- No unexpected layout shifts.
+- No inaccessible controls on smaller screens.
+
+Floating menus, dropdowns and Liquid Glass-style interactions must expand as overlays without pushing neighbouring interface elements out of position.
+
+## 8. ERROR HANDLING AND RECOVERY
+
+The application must not crash because one feature fails.
+
+Implement:
+
+- Appropriate error boundaries.
+- API failure handling.
+- Network interruption handling.
+- Loading, empty and error states.
+- Safe handling of missing or invalid data.
+- Recovery options where appropriate.
+- Logging for debugging without exposing sensitive information.
+
+A failure in voice chat must not break AI text chat. A failure in outfit analysis must not break the marketplace. A failed avatar generation request must not prevent users from accessing other sections.
+
+## 9. TESTING AND QUALITY ASSURANCE
+
+Before declaring the work complete:
+
+- Run the existing build process.
+- Run available linting and type checks.
+- Run relevant automated tests.
+- Test authentication and session handling.
+- Test important API integrations.
+- Test marketplace browsing and checkout flows.
+- Test AI loading, failure and retry scenarios.
+- Test Fabric Scan with one garment, multiple garments and no detections.
+- Test mobile and desktop layouts.
+- Check browser console errors and network failures.
+- Check for memory leaks and unnecessary rendering.
+- Verify that existing features still work after modifications.
+
+Do not claim that something has been tested if it has not actually been tested.
+
+## 10. FINAL DELIVERY REPORT
+
+When finished, provide:
+
+1. Files modified.
+2. Performance improvements implemented.
+3. Existing issues discovered.
+4. Bugs fixed.
+5. Build and lint results.
+6. Tests performed and their results.
+7. Remaining problems or limitations.
+8. Any changes requiring environment variables, database migrations or deployment configuration.
+
+Do not hide failed tests or unresolved problems.
+
+## FINAL INSTRUCTION
+
+Treat KLADI as a real production application, not a demonstration or prototype.
+
+Prioritize correctness, performance, stability, security and maintainability over unnecessary visual effects or complicated code.
+
+Do not sacrifice existing functionality to make a new feature work.
+
+The final application must remain smooth and reliable under normal usage, slower network conditions, temporary AI-provider outages and repeated user interactions.

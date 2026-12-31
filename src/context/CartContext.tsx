@@ -1,7 +1,26 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import type { CartItemView, OutfitConfig } from '../shared/types';
+import type {
+  CartItemView,
+  GarmentAssetStatus,
+  GarmentQualityCategory,
+  OutfitConfig,
+} from '../shared/types';
 import { apiFetch } from '../lib/api';
 import { useAuth } from './AuthContext';
+
+export interface TryOnProductHandoff {
+  productId: string;
+  title: string;
+  priceKes: number;
+  image?: string;
+  size: string;
+  color: string;
+  materials?: string;
+  garmentCategory?: GarmentQualityCategory;
+  garmentAssetUrl?: string;
+  garmentAssetStatus: GarmentAssetStatus;
+  outfitPatch?: Partial<OutfitConfig>;
+}
 
 interface CartContextValue {
   items: CartItemView[];
@@ -11,6 +30,8 @@ interface CartContextValue {
   wishlistIds: Set<string>;
   pendingAvatarOutfitPatch: Partial<OutfitConfig> | null;
   setPendingAvatarOutfitPatch: (patch: Partial<OutfitConfig> | null) => void;
+  pendingTryOnProduct: TryOnProductHandoff | null;
+  setPendingTryOnProduct: (item: TryOnProductHandoff | null) => void;
   refreshCart: () => Promise<void>;
   addToCart: (productId: string, options?: { size?: string; color?: string; quantity?: number }) => Promise<void>;
   updateQuantity: (itemId: string, quantity: number) => Promise<void>;
@@ -31,6 +52,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [wishlistIds, setWishlistIds] = useState<Set<string>>(new Set());
   const [pendingAvatarOutfitPatch, setPendingAvatarOutfitPatch] = useState<Partial<OutfitConfig> | null>(null);
+  const [pendingTryOnProduct, setPendingTryOnProduct] = useState<TryOnProductHandoff | null>(null);
   const [activeToast, setActiveToast] = useState<{ message: string; tone: 'info' | 'success' | 'error' } | null>(null);
 
   const dismissToast = useCallback(() => setActiveToast(null), []);
@@ -134,6 +156,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         wishlistIds,
         pendingAvatarOutfitPatch,
         setPendingAvatarOutfitPatch,
+        pendingTryOnProduct,
+        setPendingTryOnProduct,
         refreshCart,
         addToCart,
         updateQuantity,

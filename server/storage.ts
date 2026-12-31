@@ -3,27 +3,39 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import type {
+  AvatarGenerationJobRecord,
   AuditLogRecord,
+  CookieConsentRecord,
+  DeliveryRecord,
+  DisputeRecord,
+  EscrowHoldRecord,
+  FinancialLedgerEntry,
   NotificationRecord,
   OrderRecord,
   PaymentRecord,
   PayoutDestinationRecord,
+  PlatformCommerceSettings,
   ProductRecord,
   ProductReview,
   RefundRecord,
   SavedAvatarRecord,
+  SavedHairstyleRecord,
   SavedOutfitRecord,
   SellerAccountRecord,
+  SellerDeliveryConfig,
   SellerPayoutRecord,
+  SellerSubOrder,
   SellerVerificationRecord,
   StylistConfig,
   StylistConversation,
   StylistMessage,
+  TryOnRecord,
   UserPreferences,
   UserProfileData,
   UserRole,
 } from '../src/shared/types.ts';
 import { hashPassword, type SessionRecord } from './security.ts';
+import { createDefaultPlatformSettings } from './commerce.ts';
 
 export interface StoredUser {
   id: string;
@@ -34,6 +46,18 @@ export interface StoredUser {
   displayName: string;
   phoneKe: string;
   isActive: boolean;
+  mfaEnabled?: boolean;
+  mfaSecretEncrypted?: string | null;
+  mfaPendingSecretEncrypted?: string | null;
+  mfaRecoveryCodeHashes?: string[];
+  mfaLastUsedStep?: number | null;
+  lastMfaAt?: string | null;
+  googleSub?: string | null;
+  acceptedTermsAt?: string | null;
+  ageConfirmedAt?: string | null;
+  marketingOptIn?: boolean;
+  unsubscribedAt?: string | null;
+  dataExportRequestedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -70,6 +94,21 @@ export interface WebhookEventRecord {
   processedAt: string;
 }
 
+export interface StoredDeliveryOtp {
+  id: string;
+  subOrderId: string;
+  buyerId: string;
+  otpSalt: string;
+  otpHash: string;
+  /** Visible ONLY to the buyer in-app fallback; never exposed to sellers. */
+  buyerPlainOtpForInApp?: string | null;
+  attempts: number;
+  maxAttempts: number;
+  expiresAt: string;
+  usedAt: string | null;
+  createdAt: string;
+}
+
 export interface KladiDatabase {
   schemaVersion: number;
   users: StoredUser[];
@@ -82,6 +121,9 @@ export interface KladiDatabase {
   messages: StylistMessage[];
   avatars: SavedAvatarRecord[];
   outfits: SavedOutfitRecord[];
+  savedHairstyles: SavedHairstyleRecord[];
+  avatarJobs: AvatarGenerationJobRecord[];
+  tryOnResults: TryOnRecord[];
   sellers: SellerAccountRecord[];
   verifications: SellerVerificationRecord[];
   payoutDestinations: StoredPayoutDestination[];
@@ -97,6 +139,15 @@ export interface KladiDatabase {
   webhookEvents: WebhookEventRecord[];
   notifications: NotificationRecord[];
   auditLogs: AuditLogRecord[];
+  platformSettings: PlatformCommerceSettings;
+  sellerDeliveryConfigs: SellerDeliveryConfig[];
+  sellerSubOrders: SellerSubOrder[];
+  deliveries: DeliveryRecord[];
+  deliveryOtps: StoredDeliveryOtp[];
+  escrowHolds: EscrowHoldRecord[];
+  disputes: DisputeRecord[];
+  ledgerEntries: FinancialLedgerEntry[];
+  consentLogs: CookieConsentRecord[];
 }
 
 function getStorePath(): string {
@@ -129,7 +180,7 @@ function createInitialCatalogueSeed(): {
     instagramUrl: '',
     status: 'approved',
     verificationStatus: 'verified',
-    commissionRate: 0.1,
+    commissionRate: 0.05,
     availableBalanceKes: 0,
     pendingBalanceKes: 0,
     reviewNotes: 'Initial sample catalogue seed',
@@ -263,6 +314,9 @@ function createEmptyDb(): KladiDatabase {
     messages: [],
     avatars: [],
     outfits: [],
+    savedHairstyles: [],
+    avatarJobs: [],
+    tryOnResults: [],
     sellers,
     verifications: [],
     payoutDestinations: [],
@@ -278,6 +332,15 @@ function createEmptyDb(): KladiDatabase {
     webhookEvents: [],
     notifications: [],
     auditLogs: [],
+    platformSettings: createDefaultPlatformSettings(),
+    sellerDeliveryConfigs: [],
+    sellerSubOrders: [],
+    deliveries: [],
+    deliveryOtps: [],
+    escrowHolds: [],
+    disputes: [],
+    ledgerEntries: [],
+    consentLogs: [],
   };
 
   // Optional env-configured admin bootstrap (no unreachable random boot passwords)
@@ -329,6 +392,18 @@ class AtomicStore {
       if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.users)) {
         throw new Error('Corrupt store format');
       }
+      if (!Array.isArray(parsed.savedHairstyles)) parsed.savedHairstyles = [];
+      if (!Array.isArray(parsed.avatarJobs)) parsed.avatarJobs = [];
+      if (!Array.isArray(parsed.tryOnResults)) parsed.tryOnResults = [];
+      if (!parsed.platformSettings) parsed.platformSettings = createDefaultPlatformSettings();
+      if (!Array.isArray(parsed.sellerDeliveryConfigs)) parsed.sellerDeliveryConfigs = [];
+      if (!Array.isArray(parsed.sellerSubOrders)) parsed.sellerSubOrders = [];
+      if (!Array.isArray(parsed.deliveries)) parsed.deliveries = [];
+      if (!Array.isArray(parsed.deliveryOtps)) parsed.deliveryOtps = [];
+      if (!Array.isArray(parsed.escrowHolds)) parsed.escrowHolds = [];
+      if (!Array.isArray(parsed.disputes)) parsed.disputes = [];
+      if (!Array.isArray(parsed.ledgerEntries)) parsed.ledgerEntries = [];
+      if (!Array.isArray(parsed.consentLogs)) parsed.consentLogs = [];
       return parsed;
     } catch {
       // Preserve corrupt file for recovery inspection and re-init cleanly

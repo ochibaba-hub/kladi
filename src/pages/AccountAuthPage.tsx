@@ -9,15 +9,20 @@ import { useCart } from '../context/CartContext';
 import { KLADI_LOGO_URL } from '../components/Layout';
 
 export function AuthPage() {
-  const { user, login, register, loginWithGoogle } = useAuth();
+  const { user, login, verifyMfaLogin, register, loginWithGoogle } = useAuth();
   const { toast } = useCart();
   const navigate = useNavigate();
 
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>('login');
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset' | 'mfa'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [phoneKe, setPhoneKe] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
+  const [mfaTicket, setMfaTicket] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
   const [resetToken, setResetToken] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [devResetHint, setDevResetHint] = useState<string | null>(null);
@@ -40,11 +45,34 @@ export function AuthPage() {
     setAuthError(null);
     try {
       if (mode === 'login') {
-        await login(email, password);
+        const res = await login(email, password);
+        if (res.requiresMfa && res.mfaTicket) {
+          setMfaTicket(res.mfaTicket);
+          setMfaCode('');
+          setMode('mfa');
+          toast('Enter your 6-digit authenticator code.', 'info');
+          return;
+        }
         toast('Welcome back to KLADI.', 'success');
         navigate('/');
+      } else if (mode === 'mfa') {
+        await verifyMfaLogin(mfaTicket, mfaCode);
+        toast('Signed in with two-factor authentication.', 'success');
+        navigate('/');
       } else if (mode === 'register') {
-        await register({ email, password, displayName, phoneKe: phoneKe || undefined });
+        if (!acceptedTerms || !ageConfirmed) {
+          setAuthError('Please confirm the Terms/Privacy Policy and age requirement to continue.');
+          return;
+        }
+        await register({
+          email,
+          password,
+          displayName,
+          phoneKe: phoneKe || undefined,
+          acceptedTerms,
+          ageConfirmed,
+          marketingOptIn,
+        });
         toast('Account created.', 'success');
         navigate('/');
       } else if (mode === 'forgot') {
@@ -81,13 +109,25 @@ export function AuthPage() {
       return 'Google sign-in popup was closed before completing.';
     }
     if (code === 'auth/popup-blocked') {
-      return 'Your browser blocked the Google sign-in popup. Allow popups for this site and try again.';
+      return 'Your browser blocked the Google sign-in popup. Allow popups for this site (or open the app in a new tab) and try again.';
     }
     if (code === 'auth/unauthorized-domain') {
-      return `This domain (${window.location.hostname}) is not allowlisted in Firebase Authentication > Settings > Authorized domains yet. Use email sign-in or create an account below, or add this domain in Firebase Console.`;
+      return `Google Sign-In is blocked on ${window.location.hostname} until it is added under Firebase Authentication > Settings > Authorized domains. You can sign in with email & password right above, or add this domain in Firebase Console.`;
     }
     if (code === 'auth/operation-not-allowed') {
       return 'Google Sign-In is not enabled for this Firebase project yet. Enable it in Firebase Console > Authentication > Sign-in method.';
+    }
+    if (code === 'auth/web-storage-unsupported') {
+      return 'This browser window blocked storage required for Google Sign-In. Enable cookies/storage or sign in with email above.';
+    }
+    if (code === 'auth/network-request-failed') {
+      return 'Network error contacting Google Sign-In. Check your connection and try again.';
+    }
+    if (code === 'auth/internal-error') {
+      return 'Google Sign-In could not open inside this embedded preview. Try opening the app in a full tab or use email & password above.';
+    }
+    if (code === 'auth/account-exists-with-different-credential') {
+      return 'An account already exists with this email using a different sign-in method. Sign in with email & password instead.';
     }
     return err instanceof Error ? err.message : 'Google Sign-In failed. Please try again.';
   };
@@ -116,12 +156,12 @@ export function AuthPage() {
         background: 'linear-gradient(135deg, #F8F5EE 0%, #EFE5CF 100%)',
       }}
     >
-      <div className="w-full max-w-[400px] bg-[#FAF8F2] border border-[#E3DAC5] rounded-2xl shadow-[0_18px_50px_rgba(58,75,65,0.08)] p-8">
+      <div className="w-full max-w-[420px] kladi-liquid-glass rounded-2xl p-8">
         <div className="text-center mb-6">
           <Link to="/" className="inline-block mb-3">
             <img
               src={KLADI_LOGO_URL}
-              alt="Kladi"
+              alt="Kladi logo"
               className="w-11 h-11 object-contain mx-auto rounded-lg"
             />
           </Link>
@@ -130,12 +170,14 @@ export function AuthPage() {
             {mode === 'register' && 'Create Account'}
             {mode === 'forgot' && 'Reset Password'}
             {mode === 'reset' && 'Set New Password'}
+            {mode === 'mfa' && 'Two-Factor Check'}
           </h1>
-          <p className="text-[12.5px] text-[#5C655F] mt-1">
+          <p className="text-[12.5px] text-[#4A534E] mt-1">
             {mode === 'login' && 'Sign in to your account to continue'}
             {mode === 'register' && 'Join Kladi to save outfits and avatars'}
             {mode === 'forgot' && 'Enter your email to receive a reset token'}
             {mode === 'reset' && 'Choose a strong new password'}
+            {mode === 'mfa' && 'Enter the 6-digit code from your authenticator app or a recovery code'}
           </p>
         </div>
 
@@ -209,7 +251,7 @@ export function AuthPage() {
             </>
           )}
 
-          {mode !== 'reset' && (
+          {mode !== 'reset' && mode !== 'mfa' && (
             <div>
               <label className="block text-[11.5px] font-medium text-[#222B26] mb-1">Email Address</label>
               <input
@@ -219,6 +261,23 @@ export function AuthPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 className="w-full border border-[#DED7C7] rounded-lg px-3.5 py-2.5 text-[13px] bg-white focus:border-[#3A4B41] outline-none"
+              />
+            </div>
+          )}
+
+          {mode === 'mfa' && (
+            <div>
+              <label htmlFor="mfa-code" className="block text-[11.5px] font-medium text-[#222B26] mb-1">
+                Authenticator or Recovery Code
+              </label>
+              <input
+                id="mfa-code"
+                required
+                autoFocus
+                placeholder="123456 or ABCD-EF12"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                className="w-full border border-[#DED7C7] rounded-lg px-3.5 py-2.5 text-[13px] bg-white tracking-widest text-center focus:border-[#3A4B41] outline-none"
               />
             </div>
           )}
@@ -270,6 +329,44 @@ export function AuthPage() {
             </>
           )}
 
+          {mode === 'register' && (
+            <div className="space-y-2.5 pt-1 text-[11.5px] text-[#3D4641]">
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  required
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#3A4B41]"
+                />
+                <span>
+                  I agree to the{' '}
+                  <Link to="/terms" className="underline text-[#3A4B41] font-medium">Terms of Service</Link> and{' '}
+                  <Link to="/privacy" className="underline text-[#3A4B41] font-medium">Privacy Policy</Link>.
+                </span>
+              </label>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  required
+                  checked={ageConfirmed}
+                  onChange={(e) => setAgeConfirmed(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#3A4B41]"
+                />
+                <span>I confirm I am 18+ years old (or 13–17 with parent/guardian consent).</span>
+              </label>
+              <label className="flex items-start gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={marketingOptIn}
+                  onChange={(e) => setMarketingOptIn(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-[#3A4B41]"
+                />
+                <span>Optional: send me style tips and new collection emails (unsubscribe anytime).</span>
+              </label>
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={submitting || googleLoading}
@@ -279,6 +376,8 @@ export function AuthPage() {
               ? 'Please wait...'
               : mode === 'login'
               ? 'Sign In'
+              : mode === 'mfa'
+              ? 'Verify & Sign In'
               : mode === 'register'
               ? 'Create Account'
               : mode === 'forgot'
@@ -432,6 +531,78 @@ export function AccountPage() {
     navigate('/');
   };
 
+  const [mfaSetup, setMfaSetup] = useState<{ secret: string; otpauthUri: string } | null>(null);
+  const [mfaVerifyInput, setMfaVerifyInput] = useState('');
+  const [mfaRecoveryCodes, setMfaRecoveryCodes] = useState<string[] | null>(null);
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  const handleExportMyData = async () => {
+    try {
+      const data = await apiFetch<Record<string, unknown>>('/api/account/export-data');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kladi-my-data.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      toast('Your personal data export has been downloaded.', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to export data.', 'error');
+    }
+  };
+
+  const handleStartMfa = async () => {
+    setMfaBusy(true);
+    try {
+      const res = await apiFetch<{ secret: string; otpauthUri: string }>('/api/auth/mfa/setup', { method: 'POST' });
+      setMfaSetup(res);
+      setMfaRecoveryCodes(null);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Unable to start 2FA setup.', 'error');
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const handleEnableMfa = async () => {
+    setMfaBusy(true);
+    try {
+      const res = await apiFetch<{ recoveryCodes: string[] }>('/api/auth/mfa/enable', {
+        method: 'POST',
+        json: { code: mfaVerifyInput },
+      });
+      setMfaRecoveryCodes(res.recoveryCodes);
+      setMfaSetup(null);
+      setMfaVerifyInput('');
+      await refreshAuth();
+      toast('Two-factor authentication enabled.', 'success');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Invalid authenticator code.', 'error');
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
+  const handleDisableMfa = async () => {
+    setMfaBusy(true);
+    try {
+      await apiFetch('/api/auth/mfa/disable', {
+        method: 'POST',
+        json: { code: mfaVerifyInput },
+      });
+      setMfaVerifyInput('');
+      setMfaRecoveryCodes(null);
+      await refreshAuth();
+      toast('Two-factor authentication disabled.', 'info');
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Enter a valid authenticator or recovery code.', 'error');
+    } finally {
+      setMfaBusy(false);
+    }
+  };
+
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#DDD8CB] pb-5">
@@ -528,12 +699,160 @@ export function AccountPage() {
         )}
       </section>
 
-      <div className="border-t border-[#DDD8CB] pt-6 flex justify-between items-center">
-        <p className="text-xs text-[#5C655F]">Deleting your account permanently removes your profile, avatars, outfits, and conversations.</p>
-        <button type="button" onClick={handleDeleteAccount} className="border border-[#6F2929] text-[#6F2929] px-4 py-2 text-xs hover:bg-[#6F2929] hover:text-white">
+      {/* Two-Factor Authentication & Privacy Controls */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="kladi-liquid-glass rounded-xl p-6 space-y-3">
+          <h2 className="font-display text-2xl text-[#3A4B41]">Two-Factor Authentication (2FA)</h2>
+          <p className="text-xs text-[#4A534E]">
+            Status: <strong className="text-[#222B26]">{user.mfaEnabled ? 'Enabled (Authenticator App)' : 'Not enabled'}</strong>
+            {user.role === 'admin' && !user.mfaEnabled && ' — Strongly recommended for administrator accounts.'}
+          </p>
+
+          {mfaRecoveryCodes && (
+            <div className="p-3 rounded-lg bg-[#EFECE3] border border-[#3A4B41]/30 space-y-1.5 text-xs">
+              <p className="font-semibold text-[#2B3830]">Save these one-time recovery codes safely:</p>
+              <div className="grid grid-cols-2 gap-1 font-mono text-[11px] text-[#222B26]">
+                {mfaRecoveryCodes.map((c) => <span key={c}>{c}</span>)}
+              </div>
+            </div>
+          )}
+
+          {!user.mfaEnabled && !mfaSetup && (
+            <button
+              type="button"
+              disabled={mfaBusy}
+              onClick={handleStartMfa}
+              className="bg-[#3A4B41] text-[#F7F5EF] px-4 py-2 text-xs rounded-md hover:bg-[#2B3830] disabled:opacity-60"
+            >
+              Set Up Authenticator App
+            </button>
+          )}
+
+          {mfaSetup && (
+            <div className="space-y-2.5 text-xs">
+              <p className="text-[#4A534E]">Add this key to Google Authenticator, 1Password, or Authy:</p>
+              <code className="block p-2 rounded bg-white border border-[#DDD8CB] font-mono break-all select-all">
+                {mfaSetup.secret}
+              </code>
+              <a
+                href={mfaSetup.otpauthUri}
+                className="inline-block underline text-[#3A4B41] font-medium"
+              >
+                Open in Authenticator App
+              </a>
+              <div className="flex gap-2 pt-1">
+                <input
+                  value={mfaVerifyInput}
+                  onChange={(e) => setMfaVerifyInput(e.target.value)}
+                  placeholder="6-digit code"
+                  className="flex-1 border border-[#DDD8CB] rounded px-3 py-1.5 bg-white"
+                />
+                <button
+                  type="button"
+                  disabled={mfaBusy}
+                  onClick={handleEnableMfa}
+                  className="bg-[#3A4B41] text-[#F7F5EF] px-4 py-1.5 rounded hover:bg-[#2B3830]"
+                >
+                  Enable
+                </button>
+              </div>
+            </div>
+          )}
+
+          {user.mfaEnabled && (
+            <div className="flex gap-2 pt-1 text-xs">
+              <input
+                value={mfaVerifyInput}
+                onChange={(e) => setMfaVerifyInput(e.target.value)}
+                placeholder="6-digit code or recovery code"
+                className="flex-1 border border-[#DDD8CB] rounded px-3 py-1.5 bg-white"
+              />
+              <button
+                type="button"
+                disabled={mfaBusy}
+                onClick={handleDisableMfa}
+                className="border border-[#6F2929] text-[#6F2929] px-3 py-1.5 rounded hover:bg-[#6F2929] hover:text-white"
+              >
+                Disable 2FA
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="kladi-liquid-glass rounded-xl p-6 space-y-3 text-xs">
+          <h2 className="font-display text-2xl text-[#3A4B41]">Privacy &amp; Data Rights</h2>
+          <p className="text-[#4A534E]">
+            Download a portable JSON copy of your KLADI profile, saved looks, and order history (Kenya Data Protection Act 2019).
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleExportMyData}
+              className="border border-[#3A4B41] bg-white text-[#2B3830] px-4 py-2 rounded-md hover:bg-[#EFECE3]"
+            >
+              Download My Data (JSON)
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await apiFetch('/api/emails/unsubscribe', { method: 'POST', json: {} });
+                await refreshAuth();
+                toast('Marketing emails disabled.', 'info');
+              }}
+              className="border border-[#DDD8CB] bg-white text-[#2B3830] px-4 py-2 rounded-md hover:border-[#3A4B41]"
+            >
+              Unsubscribe from Marketing
+            </button>
+          </div>
+          <p className="text-[#4A534E]">
+            Marketing emails: <strong>{user.marketingOptIn ? 'Subscribed' : 'Unsubscribed'}</strong> ·{' '}
+            <Link to="/privacy" className="underline text-[#3A4B41]">Privacy Policy</Link>
+          </p>
+        </div>
+      </section>
+
+      <div className="border-t border-[#DDD8CB] pt-6 flex flex-wrap justify-between items-center gap-3">
+        <p className="text-xs text-[#4A534E]">Deleting your account permanently removes your profile, avatars, outfits, and conversations and redacts shipping PII on retained orders.</p>
+        <button
+          type="button"
+          onClick={() => setConfirmDeleteOpen(true)}
+          className="border border-[#6F2929] text-[#6F2929] px-4 py-2 text-xs rounded-md hover:bg-[#6F2929] hover:text-white"
+        >
           Delete Account
         </button>
       </div>
+
+      {confirmDeleteOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm account deletion"
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+        >
+          <div className="max-w-sm w-full bg-[#FAF8F2] border border-[#DDD8CB] rounded-xl p-6 space-y-4 shadow-xl">
+            <h3 className="font-display text-2xl text-[#6F2929]">Delete your account?</h3>
+            <p className="text-xs text-[#4A534E] leading-relaxed">
+              This action permanently deletes your KLADI profile, saved avatars, outfits, hairstyles, and conversations. This cannot be undone.
+            </p>
+            <div className="flex justify-end gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteOpen(false)}
+                className="px-4 py-2 border border-[#DDD8CB] rounded-md bg-white hover:bg-[#EFECE3]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteAccount}
+                className="px-4 py-2 rounded-md bg-[#6F2929] text-white hover:bg-[#571F1F]"
+              >
+                Yes, Delete Permanently
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

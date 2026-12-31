@@ -23,14 +23,17 @@
     background-color: #F7F5EF;
     color: #222B26;
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
 
-  button, a, input, select, textarea {
-    outline-color: #3A4B41;
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid #3A4B41;
+    outline-offset: 2px;
   }
 }
 
@@ -38,16 +41,431 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ============================================================================
+   KLADI Six-Property Optical Liquid Glass Material System
+   1. Refraction (SVG rim-lensing displacement with crisp center falloff)
+   2. Dynamic transparency (adaptive tint, contrast & saturation per tone)
+   3. Light reflection (pointer-tracked specular dome + Fresnel rim sheen)
+   4. Fluid morphing (shared-element layout transitions in LiquidGlass.tsx)
+   5. Responsive interaction (radial touch-bloom illumination & spring press)
+   6. Adaptive depth (dynamic shadow, rim & optical elevation by state)
+   ============================================================================ */
+
+:root {
+  --glass-sat: 165%;
+  --glass-contrast: 1.04;
+  --glass-bright: 1.02;
+  --glass-alpha: 0.68;
+  --glass-tint: 252, 250, 245;
+  --glass-edge-glow: rgba(255, 255, 255, 0.88);
+  --glass-chroma-warm: rgba(230, 207, 167, 0.36);
+  --glass-chroma-cool: rgba(164, 198, 184, 0.24);
+}
+
+/* Dynamic transparency & tint adaptation based on surface behind the glass */
+[data-glass-tone="wheat"] {
+  --glass-tint: 249, 241, 224;
+  --glass-alpha: 0.62;
+  --glass-sat: 175%;
+  --glass-contrast: 1.06;
+  --glass-bright: 1.03;
+  --glass-edge-glow: rgba(255, 252, 242, 0.92);
+  --glass-chroma-warm: rgba(213, 186, 138, 0.45);
+  --glass-chroma-cool: rgba(58, 75, 65, 0.14);
+}
+
+[data-glass-tone="feldgrau"] {
+  --glass-tint: 50, 65, 56;
+  --glass-alpha: 0.60;
+  --glass-sat: 155%;
+  --glass-contrast: 1.08;
+  --glass-bright: 0.98;
+  --glass-edge-glow: rgba(230, 207, 167, 0.42);
+  --glass-chroma-warm: rgba(230, 207, 167, 0.28);
+  --glass-chroma-cool: rgba(140, 176, 160, 0.22);
+}
+
+/* Shared optical sheen & responsive touch-bloom foundation */
+@layer components {
+  .kladi-glass-light,
+  .kladi-glass-medium,
+  .kladi-glass-deep,
+  .kladi-glass-rail,
+  .kladi-glass-dark-deep,
+  .kladi-glass-workspace,
+  .kladi-glass-wheat {
+    --pointer-x: 28%;
+    --pointer-y: 16%;
+    --press-x: 50%;
+    --press-y: 50%;
+    --glass-angle: 132deg;
+    --glass-specular-alpha: 0.42;
+    --glass-rim-alpha: 0.56;
+    --glass-press-alpha: 0;
+    position: relative;
+    isolation: isolate;
+  }
+}
+
+/* Specular dome highlight + radial touch illumination layer */
+.kladi-glass-light::before,
+.kladi-glass-medium::before,
+.kladi-glass-deep::before,
+.kladi-glass-rail::before,
+.kladi-glass-dark-deep::before,
+.kladi-glass-wheat::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(
+      140% 110% at var(--pointer-x) var(--pointer-y),
+      rgba(255, 255, 255, var(--glass-specular-alpha)) 0%,
+      rgba(255, 255, 255, 0.08) 38%,
+      transparent 68%
+    ),
+    radial-gradient(
+      95% 95% at var(--press-x) var(--press-y),
+      rgba(255, 252, 240, var(--glass-press-alpha)) 0%,
+      rgba(230, 207, 167, calc(var(--glass-press-alpha) * 0.45)) 32%,
+      transparent 68%
+    );
+  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Angled Fresnel chromatic rim reflection (bends warm/cool light along edges) */
+.kladi-glass-light::after,
+.kladi-glass-medium::after,
+.kladi-glass-deep::after,
+.kladi-glass-rail::after,
+.kladi-glass-dark-deep::after,
+.kladi-glass-wheat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    var(--glass-angle),
+    var(--glass-edge-glow) 0%,
+    var(--glass-chroma-warm) 28%,
+    rgba(255, 255, 255, 0.06) 52%,
+    var(--glass-chroma-cool) 78%,
+    rgba(255, 255, 255, 0.62) 100%
+  );
+  opacity: var(--glass-rim-alpha);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  transition: opacity 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Keep direct interactive children cleanly above the specular sheen layer */
+.kladi-glass-light > *,
+.kladi-glass-medium > *,
+.kladi-glass-deep > *,
+.kladi-glass-rail > *,
+.kladi-glass-dark-deep > *,
+.kladi-glass-wheat > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Preserve absolute positioning on any child explicitly positioned inside glass */
+.kladi-glass-light > .absolute,
+.kladi-glass-medium > .absolute,
+.kladi-glass-deep > .absolute,
+.kladi-glass-rail > .absolute,
+.kladi-glass-dark-deep > .absolute,
+.kladi-glass-wheat > .absolute {
+  position: absolute;
+}
+
+.kladi-glass-light > .fixed,
+.kladi-glass-medium > .fixed,
+.kladi-glass-deep > .fixed,
+.kladi-glass-rail > .fixed,
+.kladi-glass-dark-deep > .fixed,
+.kladi-glass-wheat > .fixed {
+  position: fixed;
+}
+
+/* Subtle reflection dampening on dark Feldgrau surfaces so text stays luminous */
+.kladi-glass-rail,
+.kladi-glass-dark-deep {
+  --glass-specular-alpha: 0.14;
+  --glass-rim-alpha: 0.42;
+  --glass-edge-glow: rgba(247, 245, 239, 0.48);
+  --glass-chroma-warm: rgba(230, 207, 167, 0.36);
+  --glass-chroma-cool: rgba(164, 198, 184, 0.18);
+}
+
+/* Responsive hover/touch illumination & press response */
+.kladi-glass-light:hover,
+.kladi-glass-wheat:hover {
+  --glass-specular-alpha: 0.56;
+  --glass-rim-alpha: 0.82;
+}
+
+.kladi-glass-light[data-glass-pressed="true"],
+.kladi-glass-medium[data-glass-pressed="true"],
+.kladi-glass-wheat[data-glass-pressed="true"],
+.kladi-glass-dark-deep[data-glass-pressed="true"] {
+  --glass-press-alpha: 0.52;
+  --glass-rim-alpha: 0.96;
+}
+
+.kladi-glass-rail[data-glass-pressed="true"] {
+  --glass-press-alpha: 0.22;
+  --glass-rim-alpha: 0.72;
+}
+
+/* Tier 1 — Light Glass: Floating controls, camera presets, filter bars */
+.kladi-glass-light {
+  background: rgba(var(--glass-tint), 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 0 rgba(213, 186, 138, 0.16),
+    0 3px 12px rgba(34, 43, 38, 0.06),
+    0 0 0 0.5px rgba(58, 75, 65, 0.08);
+  transition: background-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Tier 2 — Medium Glass: Workspace panels, composer docks, sticky toolbars */
+.kladi-glass-medium {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.88) 0%, rgba(247, 245, 239, 0.82) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -1.5px 0 rgba(213, 186, 138, 0.18),
+    0 12px 30px rgba(43, 56, 48, 0.08),
+    0 2px 6px rgba(34, 43, 38, 0.04),
+    0 0 0 0.5px rgba(58, 75, 65, 0.10);
+  transition: box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Tier 3 — Deep Glass: Drawers, modals, morphing popovers, floating overlays */
+.kladi-glass-deep {
+  --glass-specular-alpha: 0.48;
+  --glass-rim-alpha: 0.78;
+  background: linear-gradient(155deg, rgba(255, 254, 251, 0.95) 0%, rgba(247, 245, 239, 0.90) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -2px 6px rgba(213, 186, 138, 0.16),
+    0 28px 68px rgba(34, 43, 38, 0.18),
+    0 6px 18px rgba(34, 43, 38, 0.07),
+    0 0 0 0.5px rgba(58, 75, 65, 0.13);
+  transition: box-shadow 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Wheat Atelier Glass (Marketplace Wheat Colorway) */
+.kladi-glass-wheat {
+  --glass-specular-alpha: 0.50;
+  --glass-rim-alpha: 0.82;
+  --glass-edge-glow: rgba(255, 253, 245, 0.95);
+  --glass-chroma-warm: rgba(213, 186, 138, 0.48);
+  --glass-chroma-cool: rgba(58, 75, 65, 0.12);
+  background: linear-gradient(145deg, rgba(255, 252, 244, 0.90) 0%, rgba(242, 229, 202, 0.80) 100%);
+  border: 1px solid rgba(255, 252, 242, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(185, 154, 104, 0.22),
+    0 12px 32px rgba(74, 58, 34, 0.10),
+    0 2px 6px rgba(74, 58, 34, 0.05),
+    0 0 0 0.5px rgba(154, 126, 80, 0.16);
+  transition: box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Feldgrau Floating Navigation Rail Glass */
+.kladi-glass-rail {
+  background: linear-gradient(180deg, rgba(58, 75, 65, 0.97) 0%, rgba(43, 56, 48, 0.96) 100%);
+  border: 1px solid rgba(230, 207, 167, 0.20);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 245, 239, 0.16),
+    inset 1px 0 0 rgba(247, 245, 239, 0.08),
+    0 18px 44px rgba(24, 32, 27, 0.22),
+    0 4px 12px rgba(24, 32, 27, 0.10);
+}
+
+/* Deep Dark Glass for Voice Overlay & Dark Controls */
+.kladi-glass-dark-deep {
+  background: linear-gradient(155deg, rgba(58, 75, 65, 0.84) 0%, rgba(28, 37, 32, 0.88) 100%);
+  border: 1px solid rgba(230, 207, 167, 0.26);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 245, 239, 0.20),
+    0 20px 48px rgba(16, 22, 18, 0.36);
+}
+
+/* Floating Main Workspace Glass Container matching the Feldgrau rail */
+.kladi-glass-workspace {
+  background: rgba(247, 245, 239, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.80);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 16px 40px rgba(34, 43, 38, 0.09),
+    0 0 0 0.5px rgba(58, 75, 65, 0.10);
+  transition: box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Adaptive Depth Elevations — shift shadows, rim sheen & optical richness on interaction */
+[data-glass-depth="lifted"] {
+  --glass-specular-alpha: 0.58;
+  --glass-rim-alpha: 0.88;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1.5px 4px rgba(213, 186, 138, 0.22),
+    0 20px 44px rgba(34, 43, 38, 0.14),
+    0 6px 14px rgba(34, 43, 38, 0.06),
+    0 0 0 0.5px rgba(58, 75, 65, 0.12);
+}
+
+[data-glass-depth="expanded"] {
+  --glass-specular-alpha: 0.54;
+  --glass-rim-alpha: 0.92;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -2px 8px rgba(213, 186, 138, 0.20),
+    0 34px 80px rgba(28, 36, 31, 0.24),
+    0 10px 24px rgba(28, 36, 31, 0.10),
+    0 0 0 0.5px rgba(58, 75, 65, 0.14);
+}
+
+/* Progressive backdrop-filter blur, dynamic contrast & optical saturation */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .kladi-glass-light {
+    background: rgba(var(--glass-tint), 0.56);
+    backdrop-filter: blur(16px) saturate(var(--glass-sat)) contrast(var(--glass-contrast)) brightness(var(--glass-bright));
+    -webkit-backdrop-filter: blur(16px) saturate(var(--glass-sat)) contrast(var(--glass-contrast)) brightness(var(--glass-bright));
+  }
+
+  .kladi-glass-medium {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.62) 0%, rgba(247, 245, 239, 0.46) 100%);
+    backdrop-filter: blur(22px) saturate(var(--glass-sat)) contrast(var(--glass-contrast));
+    -webkit-backdrop-filter: blur(22px) saturate(var(--glass-sat)) contrast(var(--glass-contrast));
+  }
+
+  .kladi-glass-deep {
+    background: linear-gradient(155deg, rgba(255, 254, 251, 0.78) 0%, rgba(247, 245, 239, 0.66) 100%);
+    backdrop-filter: blur(30px) saturate(180%) contrast(1.06) brightness(1.02);
+    -webkit-backdrop-filter: blur(30px) saturate(180%) contrast(1.06) brightness(1.02);
+  }
+
+  .kladi-glass-wheat {
+    background: linear-gradient(145deg, rgba(255, 251, 241, 0.66) 0%, rgba(235, 217, 181, 0.50) 100%);
+    backdrop-filter: blur(22px) saturate(175%) contrast(1.05) brightness(1.02);
+    -webkit-backdrop-filter: blur(22px) saturate(175%) contrast(1.05) brightness(1.02);
+  }
+
+  .kladi-glass-rail {
+    background: linear-gradient(180deg, rgba(58, 75, 65, 0.86) 0%, rgba(43, 56, 48, 0.82) 100%);
+    backdrop-filter: blur(24px) saturate(155%) contrast(1.06);
+    -webkit-backdrop-filter: blur(24px) saturate(155%) contrast(1.06);
+  }
+
+  .kladi-glass-dark-deep {
+    background: linear-gradient(155deg, rgba(58, 75, 65, 0.54) 0%, rgba(28, 37, 32, 0.64) 100%);
+    backdrop-filter: blur(26px) saturate(160%) contrast(1.08);
+    -webkit-backdrop-filter: blur(26px) saturate(160%) contrast(1.08);
+  }
+
+  .kladi-glass-workspace {
+    background: linear-gradient(160deg, rgba(252, 250, 245, 0.80) 0%, rgba(247, 245, 239, 0.70) 100%);
+    backdrop-filter: blur(20px) saturate(148%);
+    -webkit-backdrop-filter: blur(20px) saturate(148%);
+  }
+
+  /* Optical rim-bending SVG refraction (lensing) layered in Chromium/modern engines */
+  @supports (backdrop-filter: url("#kladi-refract-lens")) {
+    .kladi-glass-light.kladi-refract {
+      backdrop-filter: url("#kladi-refract-soft") blur(14px) saturate(var(--glass-sat)) contrast(var(--glass-contrast)) brightness(var(--glass-bright));
+    }
+
+    .kladi-glass-medium.kladi-refract,
+    .kladi-glass-wheat.kladi-refract {
+      backdrop-filter: url("#kladi-refract-lens") blur(20px) saturate(var(--glass-sat)) contrast(var(--glass-contrast));
+    }
+
+    .kladi-glass-deep.kladi-refract {
+      backdrop-filter: url("#kladi-refract-lens") blur(28px) saturate(185%) contrast(1.07) brightness(1.02);
+    }
+
+    .kladi-glass-dark-deep.kladi-refract {
+      backdrop-filter: url("#kladi-refract-soft") blur(22px) saturate(160%) contrast(1.08);
+    }
+  }
+}
+
+/* Backwards-compatible aliases */
 .kladi-glass {
-  background: rgba(247, 245, 239, 0.86);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(247, 245, 239, 0.82);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
 }
 
 .kladi-glass-dark {
-  background: rgba(58, 75, 65, 0.90);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(58, 75, 65, 0.88);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+.kladi-liquid-glass {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.72) 0%, rgba(247, 245, 239, 0.58) 100%);
+  backdrop-filter: blur(20px) saturate(155%);
+  -webkit-backdrop-filter: blur(20px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.74);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.90),
+    0 12px 32px rgba(43, 56, 48, 0.08);
+}
+
+.kladi-liquid-glass-dark {
+  background: linear-gradient(145deg, rgba(58, 75, 65, 0.88) 0%, rgba(43, 56, 48, 0.82) 100%);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  border: 1px solid rgba(230, 207, 167, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 245, 239, 0.16),
+    0 14px 36px rgba(22, 30, 25, 0.24);
+}
+
+/* Tactile ambient backdrop wash behind glass panels */
+.kladi-ambient-canvas {
+  background:
+    radial-gradient(60% 45% at 12% 8%, rgba(230, 207, 167, 0.26) 0%, rgba(247, 245, 239, 0) 70%),
+    radial-gradient(50% 40% at 88% 92%, rgba(58, 75, 65, 0.09) 0%, rgba(247, 245, 239, 0) 72%),
+    #F7F5EF;
+}
+
+/* Sunlit Wheat Marketplace ambient wash for optical refraction behind Wheat glass */
+.kladi-marketplace-wheat-canvas {
+  background:
+    radial-gradient(48% 40% at 14% 12%, rgba(255, 252, 242, 0.92) 0%, rgba(244, 231, 204, 0) 70%),
+    radial-gradient(54% 48% at 88% 18%, rgba(213, 186, 138, 0.56) 0%, rgba(230, 207, 167, 0) 72%),
+    radial-gradient(46% 42% at 52% 94%, rgba(58, 75, 65, 0.10) 0%, rgba(230, 207, 167, 0) 74%),
+    linear-gradient(145deg, #F5ECDA 0%, #EAD7B5 52%, #E2C99E 100%);
+}
+
+/* Rich Feldgrau Marketplace ambient wash for optical refraction behind dark glass */
+.kladi-marketplace-feldgrau-canvas {
+  background:
+    radial-gradient(46% 38% at 12% 14%, rgba(230, 207, 167, 0.14) 0%, rgba(58, 75, 65, 0) 72%),
+    radial-gradient(50% 46% at 88% 86%, rgba(16, 24, 19, 0.42) 0%, rgba(58, 75, 65, 0) 74%),
+    linear-gradient(155deg, #3A4B41 0%, #2F3E35 55%, #26332B 100%);
 }
 
 @keyframes fadeInUp {
@@ -65,9 +483,104 @@
   animation: fadeInUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes kladiScanLine {
+  0% {
+    top: 4%;
+    opacity: 0.35;
+  }
+  50% {
+    top: 94%;
+    opacity: 0.95;
+  }
+  100% {
+    top: 4%;
+    opacity: 0.35;
+  }
+}
+
+.kladi-scan-line {
+  animation: kladiScanLine 2.4s ease-in-out infinite;
+}
+
+/* Hide embedded demo detail cards, sample pins & labels inside fabricScan.ts
+   so fixed demo copy is never presented as real AI outfit-analysis output. */
+.kladi-fabric-scan-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.kladi-fabric-scan-stage text,
+.kladi-fabric-scan-stage #fs-i34,
+.kladi-fabric-scan-stage #fs-i35,
+.kladi-fabric-scan-stage #fs-i36,
+.kladi-fabric-scan-stage #fs-i37,
+.kladi-fabric-scan-stage #fs-i38,
+.kladi-fabric-scan-stage #fs-i39,
+.kladi-fabric-scan-stage #fs-i40,
+.kladi-fabric-scan-stage #fs-i41,
+.kladi-fabric-scan-stage #fs-i42,
+.kladi-fabric-scan-stage #fs-i43,
+.kladi-fabric-scan-stage #fs-i44,
+.kladi-fabric-scan-stage #fs-i45,
+.kladi-fabric-scan-stage #fs-i46,
+.kladi-fabric-scan-stage #fs-i47,
+.kladi-fabric-scan-stage #fs-i48,
+.kladi-fabric-scan-stage #fs-i49,
+.kladi-fabric-scan-stage #fs-i50,
+.kladi-fabric-scan-stage #fs-i51,
+.kladi-fabric-scan-stage #fs-i52,
+.kladi-fabric-scan-stage #fs-i53,
+.kladi-fabric-scan-stage #fs-i54,
+.kladi-fabric-scan-stage #fs-i55,
+.kladi-fabric-scan-stage #fs-i56,
+.kladi-fabric-scan-stage #fs-i57 {
+  display: none !important;
+  opacity: 0 !important;
+}
+
+.kladi-weaving-pulse-stage svg,
+.kladi-style-pulse-stage svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes kladiTypingDot {
+  0%, 80%, 100% {
+    transform: scale(0.75);
+    opacity: 0.4;
+  }
+  40% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+}
+
+.kladi-typing-dot {
+  animation: kladiTypingDot 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes kladiWaveBar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.kladi-wave-bar {
+  transform-origin: center;
+  animation: kladiWaveBar 0.9s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in-up {
-    animation: none;
+  .animate-fade-in-up,
+  .kladi-scan-line,
+  .kladi-typing-dot,
+  .kladi-wave-bar {
+    animation: none !important;
   }
   html {
     scroll-behavior: auto;
@@ -79,33 +592,69 @@ input[type="range"].kladi-slider {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 3px;
+  height: 4px;
   border-radius: 9999px;
-  background: #DDD8CB;
+  background: rgba(58, 75, 65, 0.14);
   outline: none;
+  transition: background-color 150ms ease;
+}
+
+input[type="range"].kladi-slider:hover {
+  background: rgba(58, 75, 65, 0.22);
 }
 
 input[type="range"].kladi-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   border-radius: 9999px;
   background: #3A4B41;
   border: 2px solid #E6CFA7;
+  box-shadow: 0 2px 6px rgba(34, 43, 38, 0.22);
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 160ms ease;
 }
 
 input[type="range"].kladi-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
+  transform: scale(1.14);
+  box-shadow: 0 3px 10px rgba(34, 43, 38, 0.28);
+}
+
+input[type="range"].kladi-slider::-webkit-slider-thumb:active {
+  transform: scale(1.04);
 }
 
 input[type="range"].kladi-slider::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
   border-radius: 9999px;
   background: #3A4B41;
   border: 2px solid #E6CFA7;
+  box-shadow: 0 2px 6px rgba(34, 43, 38, 0.22);
   cursor: pointer;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+input[type="range"].kladi-slider::-moz-range-thumb:hover {
+  transform: scale(1.14);
+}
+
+/* Smooth hairline scrollbars inside glass rails & panels */
+.kladi-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.kladi-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.kladi-scroll::-webkit-scrollbar-thumb {
+  background: rgba(58, 75, 65, 0.18);
+  border-radius: 9999px;
+}
+
+.kladi-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(58, 75, 65, 0.32);
 }
