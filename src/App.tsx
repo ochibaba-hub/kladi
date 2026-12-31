@@ -4,6 +4,7 @@
  */
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
+import { Analytics } from '@vercel/analytics/react';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { ErrorBoundary, Layout } from './components/Layout';
@@ -62,6 +63,7 @@ export default function App() {
           </AuthProvider>
         </BrowserRouter>
       </ErrorBoundary>
+      <Analytics />
     </MotionConfig>
   );
 }
